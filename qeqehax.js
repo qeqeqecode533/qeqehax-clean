@@ -87,7 +87,7 @@
  // Watermark Element
  const watermark = document.createElement('div');
  watermark.id = 'custom-watermark';
- watermark.innerHTML = 'qeqehax version W.2.6';
+ watermark.innerHTML = 'qeqehax version W.2.7';
  watermark.style.position = 'absolute';
  watermark.style.top = '50px';
  watermark.style.left = '100px';
@@ -125,7 +125,7 @@
 
 
  // Configuration
- window.abc123 = true;
+ window.testValue = 1/4;
  window.friends = [];
  let friendCount = friends.length;
 
@@ -191,8 +191,9 @@
  	multiPointOffset: 0.15,
  	multiPointOffsetForSniper: 0.12,
  	spawnIgnore: false,
-  raycastInterval: 1,
-  quantizedAim: false,
+ 	raycastInterval: 1,
+ 	quantizedAim: false,
+ 	standUpDelay: 0,
  	enemyColor: '#ff0000',
  	teamColor: '#00ff00',
  	friendColor: '#0000ff',
@@ -302,8 +303,7 @@
  			step: 0.01
  		},
  	],
- 	Advanced: [
- 		{
+ 	Advanced: [{
  			type: 'select',
  			label: 'Gun Mode ([ ])',
  			key: 'gunDelay',
@@ -383,8 +383,16 @@
  			label: 'Prediction',
  			key: 'prediction',
  			min: 0,
- 			max: 2,
- 			step: 0.01
+ 			max: 5,
+ 			step: 0.05
+ 		},
+ 		{
+ 			type: 'slider',
+ 			label: 'Stand Up Delay',
+ 			key: 'standUpDelay',
+ 			min: 0,
+ 			max: 200,
+ 			step: 5
  		},
  	],
  	Chams: [{
@@ -795,27 +803,27 @@
  	ennemy: new THREE.MeshBasicMaterial({
  		color: espConfig.enemyColor,
  		transparent: true,
- 		opacity: 0.5
+ 		opacity: 0.35
  	}),
  	player: new THREE.MeshBasicMaterial({
  		color: espConfig.teamColor,
  		transparent: true,
- 		opacity: 0.5
+ 		opacity: 0.35
  	}),
  	friend: new THREE.MeshBasicMaterial({
  		color: espConfig.friendColor,
  		transparent: true,
- 		opacity: 0.5
+ 		opacity: 0.35
  	}),
  	item: new THREE.MeshBasicMaterial({
  		color: colors.item,
  		transparent: true,
- 		opacity: 0.65
+ 		opacity: 0.5
  	}),
  	block: new THREE.MeshBasicMaterial({
  		color: colors.block,
  		transparent: true,
- 		opacity: 0.65
+ 		opacity: 0.5
  	})
  };
  const boxMeshMats = {
@@ -1372,14 +1380,13 @@ input[type="range"]:hover::-moz-range-thumb {
  				const keys = Object.keys(item);
  				if (keys.length === 44) {
  					let fireRateKey;
- 					console.log(item);
  					for (const key in item) {
  						if (item[key] === 0.3) {
  							console.log('Recoil key found', key);
  							foundRecoil = true;
  							Object.defineProperty(Object.prototype, key, {
  								get: () => {
- 									if (espConfig.noRecoil === 2) console.log(pdlmac); // undefined
+ 									if (espConfig.noRecoil === 2) throw ("pdlmac"); // undefined
  									return espConfig.noRecoil != 0 ? 0 : item[key];
  								},
  								set: (baseRecoil) => {
@@ -1511,7 +1518,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	if (e.key === 'Shift') {
  		shKey = true;
  	}
- 	if ((e.key === 'r' || e.key === 'R') && espConfig.fastReload && abc123) {
+ 	if ((e.key === 'r' || e.key === 'R') && espConfig.fastReload) {
  		setTimeout(() => {
  			document.dispatchEvent(new WheelEvent('wheel', {
  				deltaY: 1,
@@ -1743,38 +1750,39 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  }
 
-let tempObject;
-function checkObject(object) {
-  if (!childrenKey || tempObject) return;
-  let tempuuid;
-  if (object[childrenKey].length === 0) {
-    tempuuid = object.uuid;
+ let tempObject;
+
+ function checkObject(object) {
+ 	if (!childrenKey || tempObject) return;
+ 	let tempuuid;
+ 	if (object[childrenKey].length === 0) {
+ 		tempuuid = object.uuid;
  		console.log('Found random object', {
  			childrenKey
  		}, object);
-  }
-  if (object.uuid === tempuuid) {
-    tempObject = object;
-    window.tempObject = tempObject;
-  }
-}
+ 	}
+ 	if (object.uuid === tempuuid) {
+ 		tempObject = object;
+ 		window.tempObject = tempObject;
+ 	}
+ }
 
-function walk(value, path = []) {
-  if (typeof value !== "object" || value === null) {
-    console.log(path.join("."), value);
-    return;
-  }
+ function walk(value, path = []) {
+ 	if (typeof value !== "object" || value === null) {
+ 		console.log(path.join("."), value);
+ 		return;
+ 	}
 
-  for (const [key, val] of Object.entries(value)) {
-    walk(val, [...path, key]);
-  }
-}
+ 	for (const [key, val] of Object.entries(value)) {
+ 		walk(val, [...path, key]);
+ 	}
+ }
 
  Object.defineProperty(Object.prototype, 'overrideMaterial', {
  	get: function() {
  		checkViewModel(this);
  		checkWorldScene(this);
-    checkObject(this);
+ 		checkObject(this);
  		return this._overrideMaterial;
  	},
  	set: function(value) {
@@ -2138,11 +2146,14 @@ function walk(value, path = []) {
 
  function key2pos(source) {
  	const values = Object.values(source);
+  return new THREE.Vector3(values[0], values[1], values[2]);
+   /*
  	return {
  		x: values[0],
  		y: values[1],
  		z: values[2]
  	};
+  */
  }
 
  const cube = new THREE.Mesh(boxPlayerGeometry, boxMeshMats.self);
@@ -2316,6 +2327,10 @@ function walk(value, path = []) {
  		isInsideBox(point, spawnBox2Min, spawnBox2Max);
  }
 
+ function entityKey(entity) {
+ 	return entity.id + ", " + entity.name;
+ }
+
  window.debug = false;
  let currentRot = {
  	yaw: 0,
@@ -2334,19 +2349,21 @@ function walk(value, path = []) {
  	lastTime: performance.now(),
  	fps: 0,
  	updateRate: 0, // ms between update
-  frameTime: 1000,
+ 	frameTime: 1000,
  };
  let indexToCheck = 0;
  window.specTarg = '';
  let aimbotTarget = {
-   target: false,
-   angleDifference: Infinity,
-   entity: false,
+ 	target: false,
+ 	angleDifference: Infinity,
+ 	entity: false,
  };
  let targetCheckIndex = 0;
+ const entityLastPositions = new Map();
+ let lastFov = 60;
 
  function animate(time) {
-  const targetCheckInterval = espConfig.raycastInterval;
+ 	const targetCheckInterval = espConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
  	fpsCounter.frameCount++;
  	const currentTime = performance.now();
@@ -2354,15 +2371,12 @@ function walk(value, path = []) {
  	if (deltaTime >= fpsCounter.updateRate) {
  		fpsCounter.fps = Math.round((fpsCounter.frameCount / deltaTime) * 1000); // FPS = frames / seconds
  		fpsCounter.frameCount = 0;
-    fpsCounter.frameTime = currentTime - fpsCounter.lastTime;
-    fpsCounter.lastTime = currentTime;
+ 		fpsCounter.frameTime = currentTime - fpsCounter.lastTime;
+ 		fpsCounter.lastTime = currentTime;
  	}
  	let orig = worldCamera.quaternion.clone();
  	let aimKey = isRightClick;
  	let shootKey = isLeftClick;
- 	if (!abc123) {
- 		return;
- 	}
 
  	if (viewModel[childrenKey][4]) {
  		if (espConfig.freecam === 2 || espConfig.hideViewModel) {
@@ -2381,7 +2395,10 @@ function walk(value, path = []) {
  		camera.updateProjectionMatrix();
  	}
  	worldCamera.fov = temp;
- 	let elements = {};
+  const deltaFov = Math.abs(worldCamera.fov - lastFov);
+  lastFov = worldCamera.fov;
+  console.log(deltaFov);
+  let elements = {};
  	elements.ammo = document.querySelector('.sc-bcCSHH.fjHGed');
  	elements.health = document.querySelectorAll('.sc-jHwEXd.hWJHdy');
  	elements.hotbar = document.querySelectorAll('.sc-fpyFWH.hRjrYH');
@@ -2534,27 +2551,28 @@ function walk(value, path = []) {
  	crosshair.visible = (espConfig.customCrosshair == 2) || (espConfig.customCrosshair == 1 && !aimKey);
  	crosshair2.visible = espConfig.aimRadius;
  	const colorArray = [];
-  if (targetCheckIndex == 0) {
-    aimbotTarget = {
-      target: false,
-      angleDifference: Infinity,
-      entity: false,
-    };
-  } else {
-    if (aimbotTarget.entity) {
-      const skinnedMesh = aimbotTarget.entity[childrenKey][1][childrenKey][3];
-      const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
-      const position = key2pos(aimbotTarget.entity.position);
-      let temp;
-      if (isSneak && aimbotTarget.entity.aimPointOffset.y > 0.875) temp = aimbotTarget.entity.aimPointOffset.y - (espConfig.heightLine - espConfig.sneakHeight);
-      else if (!isSneak && aimbotTarget.entity.aimPointOffset.y <= 0.875) temp = aimbotTarget.entity.aimPointOffset.y + (espConfig.heightLine - espConfig.sneakHeight);
-      else temp = aimbotTarget.entity.aimPointOffset.y;
-      const x = position.x + aimbotTarget.entity.aimPointOffset.x;
-      const y = position.y + temp;
-      const z = position.z + aimbotTarget.entity.aimPointOffset.z;
-      if (!espConfig.quantizedAim) aimbotTarget.target = new THREE.Vector3(x, y, z);
-    }
-  }
+ 	if (targetCheckIndex == 0) {
+ 		aimbotTarget = {
+ 			target: false,
+ 			angleDifference: Infinity,
+ 			entity: false,
+ 		};
+ 	} else {
+ 		if (aimbotTarget.entity) {
+ 			const skinnedMesh = aimbotTarget.entity[childrenKey][1][childrenKey][3];
+ 			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
+ 			const position = key2pos(aimbotTarget.entity.position);
+ 			const shouldUseSneakHeight = isSneak || Date.now() - aimbotTarget.entity.lastSneak < espConfig.standUpDelay;
+ 			let temp;
+ 			if (shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y > 0.875) temp = aimbotTarget.entity.aimPointOffset.y - (espConfig.heightLine - espConfig.sneakHeight);
+ 			else if (!shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y <= 0.875) temp = aimbotTarget.entity.aimPointOffset.y + (espConfig.heightLine - espConfig.sneakHeight);
+ 			else temp = aimbotTarget.entity.aimPointOffset.y;
+ 			const x = position.x + aimbotTarget.entity.aimPointOffset.x;
+ 			const y = position.y + temp;
+ 			const z = position.z + aimbotTarget.entity.aimPointOffset.z;
+ 			if (!espConfig.quantizedAim) aimbotTarget.target = new THREE.Vector3(x, y, z);
+ 		}
+ 	}
  	const chunks = [];
  	const gameChunks = childrenKey ? worldScene[childrenKey][4][childrenKey] : [];
  	gameChunks.sort((a, b) => {
@@ -2738,7 +2756,11 @@ function walk(value, path = []) {
  	let aliveEnemyCount = 0;
  	entities.forEach(entity => {
  		if (!entity || !entity.myObject3D) return;
+ 		if (!entity.hash) entity.hash = entityKey(entity);
  		if (entity.isPlayer) {
+ 			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
+ 			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
+ 			if (isSneak || !entity.lastSneak) entity.lastSneak = Date.now();
  			entity.index = entityIndex;
  			entityIndex++;
  			playerCount++;
@@ -2780,6 +2802,7 @@ function walk(value, path = []) {
  			entity.alive = true;
  		}
  		if (!entity.loaded && now - entity.discovered < 100) return;
+    if (!entity.hash) entity.hash = entityKey(entity);
  		entity.loaded = true;
  		entity.distance = getDist(selfPos, entity.position);
  		if (isItem(entity) && ((espConfig.showItems == 0 || espConfig.showItems == 2) || itemLimit <= 0)) {
@@ -2873,11 +2896,22 @@ function walk(value, path = []) {
  			if (entity.lastPositions.length > fpsCounter.fps) {
  				entity.lastPositions.splice(0, entity.lastPositions.length - fpsCounter.fps);
  			}
+      if (entityLastPositions.has(entity.hash)) {
+        const lastPos = entityLastPositions.get(entity.hash);
+        const instaVel = new THREE.Vector3().subVectors(key2pos(entity.position), lastPos);
+        if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
+        entity.velocity.lerp(instaVel, window.testValue);
+        entity.lastPosition = lastPos;
+      }
+      entityLastPositions.set(entity.hash, key2pos(entity.position));
  			let mtp = espConfig.prediction;
- 			entity.predictedTargetPosition = key2pos(entity.position);
- 			entity.predictedTargetPosition.x += ((entity.predictedTargetPosition.x - entity.lastPosition.x) * mtp * (fpsCounter.fps / 60));
- 			entity.predictedTargetPosition.y += ((entity.predictedTargetPosition.y - entity.lastPosition.y) * mtp * (fpsCounter.fps / 60));
- 			entity.predictedTargetPosition.z += ((entity.predictedTargetPosition.z - entity.lastPosition.z) * mtp * (fpsCounter.fps / 60));
+      if (entity.velocity) entity.predictedTargetPosition = key2pos(entity.position).add(entity.velocity.clone().multiplyScalar(mtp * (fpsCounter.fps / 60)));
+      else {
+        const scale = mtp * (fpsCounter.fps / 60);
+        entity.predictedTargetPosition = key2pos(entity.position);
+        const velocity  = entity.predictedTargetPosition.clone().sub(entity.lastPosition);
+        entity.predictedTargetPosition.addScaledVector(velocity, scale);
+      }
 
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
@@ -3012,14 +3046,15 @@ function walk(value, path = []) {
  			} else {
  				pos.copy(key2pos(entity.position));
  			}
- 			pos.y += isSneak ? espConfig.sneakHeight : espConfig.heightLine;
+ 			const shouldUseSneakHeight = isSneak || Date.now() - entity.lastSneak < espConfig.standUpDelay;
+ 			pos.y += shouldUseSneakHeight ? espConfig.sneakHeight : espConfig.heightLine;
  			if (espConfig.gunDelay != 2 && space) {
  				pos.y -= espConfig.jumpOffset;
  			}
- 			if (lookUp(selfPos, pos) && (isSneak ? espConfig.sneakHeight < 0.875 : espConfig.heightLine < 1.25)) {
- 				pos.y += Math.min(0.1, (isSneak ? 0.875 - espConfig.sneakHeight : 1.25 - espConfig.heightLine));
+ 			if (lookUp(selfPos, pos) && (shouldUseSneakHeight ? espConfig.sneakHeight < 0.875 : espConfig.heightLine < 1.25)) {
+ 				pos.y += Math.min(0.1, (shouldUseSneakHeight ? 0.875 - espConfig.sneakHeight : 1.25 - espConfig.heightLine));
  			}
- 			let maxHeight = isSneak ? 0.875 : 1.25;
+ 			let maxHeight = shouldUseSneakHeight ? 0.875 : 1.25;
  			let pos2 = key2pos(entity.position);
  			if (pos.y > pos2.y + maxHeight) {
  				pos.y = pos2.y + maxHeight;
@@ -3046,7 +3081,7 @@ function walk(value, path = []) {
  				if (entity.friend) {
  					return;
  				}
- 				const distance = pos.distanceTo(selfPos);
+ 				let distance = pos.distanceTo(selfPos);
  				let target = pos.clone();
  				let off = espConfig.gunDelay == 2 ? espConfig.multiPointOffsetForSniper : espConfig.multiPointOffset;
  				const targets = [
@@ -3091,6 +3126,7 @@ function walk(value, path = []) {
  						if (espConfig.waterFix && max == 1) behindBlock = false;
 
  						for (let t of targets) {
+ 							distance = t.distanceTo(selfPos);
  							if (aimbotTarget.target) break;
  							if (!behindBlock) break;
  							if (!espConfig.multiPoint) break;
@@ -3125,11 +3161,11 @@ function walk(value, path = []) {
  							color.setHSL(time % 2000 / 2000, 1, 0.5);
  						}
  					}
-          if (aimbotTarget.target) {
-            const position = key2pos(entity.position);
-            entity.aimPointOffset = new THREE.Vector3(target.x - position.x,target.y - position.y,target.z - position.z);
-            aimbotTarget.entity = entity;
-          }
+ 					if (aimbotTarget.target) {
+ 						const position = key2pos(entity.position);
+ 						entity.aimPointOffset = new THREE.Vector3(target.x - position.x, target.y - position.y, target.z - position.z);
+ 						aimbotTarget.entity = entity;
+ 					}
  				}
  			}
  			entity.lastPosition = entity.myObject3D.position.clone();
@@ -3142,8 +3178,8 @@ function walk(value, path = []) {
  	});
  	indexToCheck++;
  	indexToCheck %= aliveEnemyCount;
-  targetCheckIndex++;
-  targetCheckIndex %= targetCheckInterval;
+ 	targetCheckIndex++;
+ 	targetCheckIndex %= targetCheckInterval;
  	if (espConfig.spinbot && !wKey && !aKey && !sKey && !dKey && !shootKey && !cKey && !space) {
  		let tempRot = {
  			x: Math.random() * 10000 - 5000,
@@ -3160,6 +3196,10 @@ function walk(value, path = []) {
  	let realRot = xyz2YawPitch(worldCamera);
 
  	if (aimbotActive) {
+ 		const randomOffset = 5e-5;
+ 		aimbotTarget.target.x += Math.random() * (randomOffset * 2) - randomOffset;
+ 		aimbotTarget.target.y += Math.random() * (randomOffset * 2) - randomOffset;
+ 		aimbotTarget.target.z += Math.random() * (randomOffset * 2) - randomOffset;
  		// Calculate target look direction
  		setTransform(dummyLookAt, worldCamera, false);
  		dummyLookAt.position = key2pos(worldCamera.position);
@@ -3225,7 +3265,7 @@ function walk(value, path = []) {
  		wasAimbotActive = false;
  	}
 
- 	const shouldTrigger = (espConfig.triggerBot === 3 || (espConfig.triggerBot === 1 && aimKey) || (espConfig.triggerBot === 2)) && (worldCamera.fov < 10.01 || !(espConfig.gunDelay === 2));
+ 	const shouldTrigger = (espConfig.triggerBot === 3 || (espConfig.triggerBot === 1 && aimKey) || (espConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-4) || !(espConfig.gunDelay === 2));
  	let targetDistance = -1;
  	if (shouldTrigger) {
  		raycaster.set(selfPos, camera.getWorldDirection(new THREE.Vector3()));
