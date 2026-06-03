@@ -127,8 +127,7 @@
  // Configuration
  window.testValue = 1/4;
  window.friends = [];
- let friendCount = friends.length;
-
+ 
  let espConfig = {
  	heightLine: 1.15,
  	sneakHeight: 0.77,
@@ -1379,22 +1378,17 @@ input[type="range"]:hover::-moz-range-thumb {
  			if (item && typeof item === 'object') {
  				const keys = Object.keys(item);
  				if (keys.length === 44) {
- 					let fireRateKey;
  					for (const key in item) {
  						if (item[key] === 0.3) {
  							console.log('Recoil key found', key);
  							foundRecoil = true;
  							Object.defineProperty(Object.prototype, key, {
  								get: () => {
- 									if (espConfig.noRecoil === 2) throw ("pdlmac"); // undefined
+ 									if (espConfig.noRecoil === 2) throw ("pdlmac");
  									return espConfig.noRecoil != 0 ? 0 : item[key];
  								},
- 								set: (baseRecoil) => {
- 									_baseRecoil = baseRecoil;
- 								}
+ 								set: () => {}
  							});
- 						} else if (item[key] === 5) {
- 							fireRateKey = key;
  						}
  					}
  				}
@@ -1425,99 +1419,12 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  });
 
- // Additional key states
- let offX = 0;
- let offY = 0;
- let offZ = 0;
- let vKey = false;
- let bKey = false;
- let nKey = false;
- let wKey = false;
- let aKey = false;
- let sKey = false;
- let dKey = false;
- let fKey = false;
- let cKey = false;
- let uKey = false;
- let iKey = false;
- let oKey = false;
- let jKey = false;
- let kKey = false;
- let lKey = false;
- let shKey = false;
- let space = false;
- let upArrow = false;
- let downArrow = false;
- let leftArrow = false;
- let rightArrow = false;
+ // Key state tracking
+ const keysDown = new Set();
+ const keyDown = (key) => keysDown.has(key);
 
  document.addEventListener('keydown', (e) => {
- 	if (e.key === 'ArrowUp') {
- 		upArrow = true;
- 	}
-
- 	if (e.key === 'ArrowDown') {
- 		downArrow = true;
- 	}
-
- 	if (e.key === 'ArrowLeft') {
- 		leftArrow = true;
- 	}
-
- 	if (e.key === 'ArrowRight') {
- 		rightArrow = true;
- 	}
- 	if (e.key === 'w' || e.key === 'W') {
- 		wKey = true;
- 	}
- 	if (e.key === 'a' || e.key === 'A') {
- 		aKey = true;
- 	}
- 	if (e.key === 's' || e.key === 'S') {
- 		sKey = true;
- 	}
- 	if (e.key === 'd' || e.key === 'D') {
- 		dKey = true;
- 	}
- 	if (e.key === 'f' || e.key === 'F') {
- 		fKey = true;
- 	}
- 	if (e.key === 'c' || e.key === 'C') {
- 		cKey = true;
- 	}
- 	if (e.key === ' ') {
- 		space = true;
- 	}
- 	if (e.key === 'v' || e.key === 'V') {
- 		vKey = true;
- 	}
- 	if (e.key === 'b' || e.key === 'B') {
- 		bKey = true;
- 	}
- 	if (e.key === 'n' || e.key === 'N') {
- 		nKey = true;
- 	}
- 	if (e.key === 'u' || e.key === 'U') {
- 		uKey = true;
- 	}
- 	if (e.key === 'i' || e.key === 'I') {
- 		iKey = true;
- 	}
- 	if (e.key === 'o' || e.key === 'O') {
- 		oKey = true;
- 	}
- 	if (e.key === 'j' || e.key === 'J') {
- 		jKey = true;
- 	}
- 	if (e.key === 'k' || e.key === 'K') {
- 		kKey = true;
- 	}
- 	if (e.key === 'l' || e.key === 'L') {
- 		lKey = true;
- 	}
- 	if (e.key === 'Shift') {
- 		shKey = true;
- 	}
+ 	keysDown.add(e.key.toLowerCase());
  	if ((e.key === 'r' || e.key === 'R') && espConfig.fastReload) {
  		setTimeout(() => {
  			document.dispatchEvent(new WheelEvent('wheel', {
@@ -1539,72 +1446,7 @@ input[type="range"]:hover::-moz-range-thumb {
  });
 
  document.addEventListener('keyup', (e) => {
- 	if (e.key === 'ArrowUp') {
- 		upArrow = false;
- 	}
-
- 	if (e.key === 'ArrowDown') {
- 		downArrow = false;
- 	}
-
- 	if (e.key === 'ArrowLeft') {
- 		leftArrow = false;
- 	}
-
- 	if (e.key === 'ArrowRight') {
- 		rightArrow = false;
- 	}
- 	if (e.key === 'w' || e.key === 'W') {
- 		wKey = false;
- 	}
- 	if (e.key === 'a' || e.key === 'A') {
- 		aKey = false;
- 	}
- 	if (e.key === 's' || e.key === 'S') {
- 		sKey = false;
- 	}
- 	if (e.key === 'd' || e.key === 'D') {
- 		dKey = false;
- 	}
- 	if (e.key === 'f' || e.key === 'F') {
- 		fKey = false;
- 	}
- 	if (e.key === 'c' || e.key === 'C') {
- 		cKey = false;
- 	}
- 	if (e.key === 'v' || e.key === 'V') {
- 		vKey = false;
- 	}
- 	if (e.key === 'b' || e.key === 'B') {
- 		bKey = false;
- 	}
- 	if (e.key === 'n' || e.key === 'N') {
- 		nKey = false;
- 	}
- 	if (e.key === 'u' || e.key === 'U') {
- 		uKey = false;
- 	}
- 	if (e.key === 'i' || e.key === 'I') {
- 		iKey = false;
- 	}
- 	if (e.key === 'o' || e.key === 'O') {
- 		oKey = false;
- 	}
- 	if (e.key === 'j' || e.key === 'J') {
- 		jKey = false;
- 	}
- 	if (e.key === 'k' || e.key === 'K') {
- 		kKey = false;
- 	}
- 	if (e.key === 'l' || e.key === 'L') {
- 		lKey = false;
- 	}
- 	if (e.key === 'Shift') {
- 		shKey = false;
- 	}
- 	if (e.key === ' ') {
- 		space = false;
- 	}
+ 	keysDown.delete(e.key.toLowerCase());
  });
 
  // Obfuscated keys
@@ -1767,17 +1609,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  }
 
- function walk(value, path = []) {
- 	if (typeof value !== "object" || value === null) {
- 		console.log(path.join("."), value);
- 		return;
- 	}
-
- 	for (const [key, val] of Object.entries(value)) {
- 		walk(val, [...path, key]);
- 	}
- }
-
  Object.defineProperty(Object.prototype, 'overrideMaterial', {
  	get: function() {
  		checkViewModel(this);
@@ -1845,7 +1676,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  };
  CanvasRenderingContext2D.prototype.fillText = new Proxy(CanvasRenderingContext2D.prototype.fillText, context2DFillTextHandler);
- window.names = [];
+ window.names = new Set();
 
  function isEnnemy(entity) {
  	for (const child of entity[childrenKey]) {
@@ -1854,16 +1685,14 @@ input[type="range"]:hover::-moz-range-thumb {
  			if ((matImage instanceof HTMLCanvasElement && matImage.hasOwnProperty('lastText'))) {
  				entity.playerName = matImage.lastText;
  				if (entity.playerName && /^\d+$/.test(entity.playerName.trim())) {
- 					let number = Number(entity.playerName);
+ 					const number = Number(entity.playerName);
  					if (number >= 1 && number <= 100) {
- 						console.log(number + " Is enemy corrected");
  						return true;
  					}
  				}
- 				if (entity.playerName && !window.names.includes(entity.playerName)) {
- 					window.names.push(entity.playerName);
+ 				if (entity.playerName) {
+ 					window.names.add(entity.playerName);
  				}
- 				window.names = [...new Set(window.names)];
  				return false;
  			}
  		} catch {}
@@ -1933,7 +1762,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	let n = Date.now();
  	let fireDelay;
  	let startDelay;
- 	if (space) {
+ 	if (keyDown(' ')) {
  		lastJumped = n;
  	}
  	if (espConfig.gunDelay !== 0) {
@@ -2048,20 +1877,13 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function lookUp(camPos, tarPos) {
- 	let flatDist = Math.sqrt((tarPos.x - camPos.x) * (tarPos.x - camPos.x) + (tarPos.z - camPos.z) * (tarPos.z - camPos.z));
- 	let vertDist = tarPos.y - camPos.y;
- 	if (vertDist > flatDist / 3) {
- 		return true;
- 	}
- 	return false;
+ 	const dx = tarPos.x - camPos.x;
+ 	const dz = tarPos.z - camPos.z;
+ 	const flatDist = Math.sqrt(dx * dx + dz * dz);
+ 	return (tarPos.y - camPos.y) > flatDist / 3;
  }
- let temp3;
- let temp4;
-
- function update() {
- 	worldCamera.rotation.set(dummyLookAt.rotation.x, dummyLookAt.rotation.y, dummyLookAt.rotation.z);
- 	requestAnimationFrame(update);
- }
+ let sprintActive;
+ let twerkActive;
 
  function createSprite(text, bgColor = '#000') {
  	const fontSize = 40;
@@ -2112,48 +1934,24 @@ input[type="range"]:hover::-moz-range-thumb {
  }
  setInterval(autoRespawn, 100);
 
+ const adSelectors = [
+ 	'#voxiom-io_300X250_1', '#voxiom-io_970X250_1', '#voxiom-io_300X250_3',
+ 	'#voxiom-io_300X250_2', '#mys-wrapper', '#voxiom-io_728x90_1',
+ 	'#voxiom-io_728x90_2', '#voxiom-io_728x90_3', '#ad_position_box',
+ 	'ad_unit', '.default-creative-container'
+ ];
+
  function adBlock() {
  	if (!espConfig.adBlock) return;
- 	var ad1 = document.getElementById('voxiom-io_300X250_1');
- 	var ad2 = document.getElementById('voxiom-io_970X250_1');
- 	var ad3 = document.querySelector('ad_unit');
- 	var ad4 = document.getElementById('voxiom-io_300X250_3');
- 	var ad5 = document.getElementById('voxiom-io_300X250_2');
- 	var ad6 = document.getElementById('mys-wrapper');
- 	var ad7 = document.getElementsByClassName('default-creative-container');
- 	var ad8 = document.getElementById('voxiom-io_728x90_1');
- 	var ad9 = document.getElementById('voxiom-io_728x90_2');
- 	var ad10 = document.getElementById('voxiom-io_728x90_3');
- 	var ad11 = document.getElementById('ad_position_box');
-
- 	if (ad1) ad1.remove();
- 	if (ad2) ad2.remove();
- 	if (ad3) ad3.remove();
- 	if (ad4) ad4.remove();
- 	if (ad5) ad5.remove();
- 	if (ad6) ad6.remove();
- 	if (ad7.length > 0) {
- 		for (let i = 0; i < ad7.length; i++) {
- 			ad7[i].remove();
- 		}
+ 	for (const sel of adSelectors) {
+ 		document.querySelectorAll(sel).forEach(el => el.remove());
  	}
- 	if (ad8) ad8.remove();
- 	if (ad9) ad9.remove();
- 	if (ad10) ad10.remove();
- 	if (ad11) ad11.remove();
  }
  setInterval(adBlock, 500);
 
  function key2pos(source) {
  	const values = Object.values(source);
-  return new THREE.Vector3(values[0], values[1], values[2]);
-   /*
- 	return {
- 		x: values[0],
- 		y: values[1],
- 		z: values[2]
- 	};
-  */
+ 	return new THREE.Vector3(values[0], values[1], values[2]);
  }
 
  const cube = new THREE.Mesh(boxPlayerGeometry, boxMeshMats.self);
@@ -2169,20 +1967,11 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function getDist(camPos, tarPos, isChunk) {
- 	tarPos = key2pos(tarPos);
- 	let offset = isChunk ? 8 : 0;
- 	let dx, dy, dz;
- 	if ("Ybb" in tarPos) {
- 		dx = tarPos.Ybb - offset - camPos.x;
- 		dy = tarPos.YbY - offset - camPos.y;
- 		dz = tarPos.YbM - offset - camPos.z;
- 	} else if ("x" in tarPos) {
- 		dx = tarPos.x - offset - camPos.x;
- 		dy = tarPos.y - offset - camPos.y;
- 		dz = tarPos.z - offset - camPos.z;
- 	} else {
- 		console.log(tarPos || "error");
- 	}
+ 	const pos = key2pos(tarPos);
+ 	const offset = isChunk ? 8 : 0;
+ 	const dx = pos.x - offset - camPos.x;
+ 	const dy = pos.y - offset - camPos.y;
+ 	const dz = pos.z - offset - camPos.z;
  	return Math.sqrt(dx * dx + dy * dy + dz * dz);
  }
 
@@ -2197,48 +1986,21 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  }
 
- function yawPitch2XYZ(camera) {
- 	const dummy = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
- 	// setTransform(dummy, worldCamera, false);
- 	const cosPitch = Math.cos(camera.pitch);
+ const yawPitchDummy = new THREE.PerspectiveCamera();
+ function yawPitch2XYZ(cam) {
+ 	const cosPitch = Math.cos(cam.pitch);
  	const direction = new THREE.Vector3(
- 		-Math.sin(camera.yaw) * cosPitch,
- 		Math.sin(camera.pitch),
- 		-Math.cos(camera.yaw) * cosPitch
+ 		-Math.sin(cam.yaw) * cosPitch,
+ 		Math.sin(cam.pitch),
+ 		-Math.cos(cam.yaw) * cosPitch
  	);
- 	dummy.position.set(0, 0, 0);
- 	dummy.lookAt(direction);
+ 	yawPitchDummy.position.set(0, 0, 0);
+ 	yawPitchDummy.lookAt(direction);
  	return {
- 		x: dummy.rotation.x,
- 		y: -dummy.rotation.y,
- 		z: -dummy.rotation.z
+ 		x: yawPitchDummy.rotation.x,
+ 		y: -yawPitchDummy.rotation.y,
+ 		z: -yawPitchDummy.rotation.z
  	};
- }
-
- function r2d(cam) {
- 	let c = 180 / Math.PI;
- 	let y = cam.yaw * c;
- 	let p = cam.pitch * c;
- 	let limit = 91; // no limit
- 	if (p > limit) {
- 		p = limit;
- 	} else if (p < -limit) {
- 		p = -limit;
- 	}
- 	return {
- 		yaw: y,
- 		pitch: p
- 	}
- }
-
- function d2r(cam) {
- 	let c = Math.PI / 180;
- 	let y = cam.yaw * c;
- 	let p = cam.pitch * c;
- 	return {
- 		yaw: y,
- 		pitch: p
- 	}
  }
 
  function angleDiff(a, b) {
@@ -2362,6 +2124,26 @@ input[type="range"]:hover::-moz-range-thumb {
  const entityLastPositions = new Map();
  let lastFov = 60;
 
+ const blockColors = {
+ 	goldenChest: new THREE.Color(0xFF7F00),
+ 	ironChest: new THREE.Color(0xD8D8F0),
+ 	woodenChest: new THREE.Color(0x8B4513),
+ 	bombChest: new THREE.Color(0xFF3300),
+ 	ironOre: new THREE.Color(0xB0C4DE),
+ 	emeraldOre: new THREE.Color(0x50C878),
+ 	rubyOre: new THREE.Color(0xE0115F),
+ 	sapphireOre: new THREE.Color(0x0F52BA),
+ 	sulfurOre: new THREE.Color(0xFFFF00),
+ 	don1: new THREE.Color(0xADD8E6),
+ 	don2: new THREE.Color(0xADD8E6),
+ 	don3: new THREE.Color(0xADD8E6)
+ };
+
+ const blockMaterials = {};
+ for (const [key, col] of Object.entries(blockColors)) {
+ 	blockMaterials[key] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 });
+ }
+
  function animate(time) {
  	const targetCheckInterval = espConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
@@ -2395,25 +2177,17 @@ input[type="range"]:hover::-moz-range-thumb {
  		camera.updateProjectionMatrix();
  	}
  	worldCamera.fov = temp;
-  const deltaFov = Math.abs(worldCamera.fov - lastFov);
-  lastFov = worldCamera.fov;
-  console.log(deltaFov);
-  let elements = {};
- 	elements.ammo = document.querySelector('.sc-bcCSHH.fjHGed');
- 	elements.health = document.querySelectorAll('.sc-jHwEXd.hWJHdy');
- 	elements.hotbar = document.querySelectorAll('.sc-fpyFWH.hRjrYH');
- 	elements.chat = document.querySelector('.sc-dpAhYB.ipDvnq');
- 	if (elements.ammo) {
- 		const ammoText = elements.ammo.textContent;
- 		const matches = ammoText.match(/Ammo:\s*(\d+)\s*\/\s*(\d+)/);
- 		if (matches) {
- 			const currentAmmo = parseInt(matches[1]);
- 		}
- 	}
+ 	const deltaFov = Math.abs(worldCamera.fov - lastFov);
+ 	lastFov = worldCamera.fov;
+ 	const elements = {
+ 		ammo: document.querySelector('.sc-bcCSHH.fjHGed'),
+ 		health: document.querySelectorAll('.sc-jHwEXd.hWJHdy'),
+ 		hotbar: document.querySelectorAll('.sc-fpyFWH.hRjrYH'),
+ 		chat: document.querySelector('.sc-dpAhYB.ipDvnq'),
+ 	};
 
- 	let cam1 = xyz2YawPitch(worldCamera);
- 	let cam2 = yawPitch2XYZ(cam1);
- 	let selfPos = key2pos(worldCamera.position);
+ 	const cam1 = xyz2YawPitch(worldCamera);
+ 	const selfPos = key2pos(worldCamera.position);
  	watermark.style.display = espConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
  	if (espConfig.hackList) {
@@ -2439,19 +2213,19 @@ input[type="range"]:hover::-moz-range-thumb {
  		y: 0,
  		z: 0
  	}
- 	if (uKey) freecamMove.y = -0.1;
- 	if (oKey) freecamMove.y = 0.1;
- 	if (kKey) freecamMove.z = 0.1;
- 	if (iKey) freecamMove.z = -0.1;
- 	if (lKey) freecamMove.x = 0.1;
- 	if (jKey) freecamMove.x = -0.1;
+ 	if (keyDown('u')) freecamMove.y = -0.1;
+ 	if (keyDown('o')) freecamMove.y = 0.1;
+ 	if (keyDown('k')) freecamMove.z = 0.1;
+ 	if (keyDown('i')) freecamMove.z = -0.1;
+ 	if (keyDown('l')) freecamMove.x = 0.1;
+ 	if (keyDown('j')) freecamMove.x = -0.1;
  	let freecamPos = camera.localToWorld(new THREE.Vector3(freecamMove.x * espConfig.freecamSpeed, freecamMove.y * espConfig.freecamSpeed, (freecamMove.z * espConfig.freecamSpeed)));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
  	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
  	camera.position.copy(temp1);
  	cube.position.copy(selfPos);
- 	if (cKey) {
+ 	if (keyDown('c')) {
  		cube.scale.set(0.5, 0.9, 0.5);
  		cube.position.y += 0.45;
  		cube.position.y -= 0.77;
@@ -2460,8 +2234,8 @@ input[type="range"]:hover::-moz-range-thumb {
  		cube.position.y += 0.625;
  		cube.position.y -= 1.15;
  	}
- 	if (espConfig.sprint && wKey) {
- 		temp3 = 1;
+ 	if (espConfig.sprint && keyDown('w')) {
+ 		sprintActive = 1;
  		setTimeout(() => {
  			document.dispatchEvent(new KeyboardEvent('keydown', {
  				key: 'Shift',
@@ -2483,7 +2257,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}, 10);
  		}
  	}
- 	if ((!espConfig.sprint || !wKey) && temp3 == 1) {
+ 	if ((!espConfig.sprint || !keyDown('w')) && sprintActive == 1) {
  		setTimeout(() => {
  			document.dispatchEvent(new KeyboardEvent('keyup', {
  				key: 'Shift',
@@ -2493,7 +2267,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				bubbles: false
  			}));
  		}, 50);
- 		temp3 = 0;
+ 		sprintActive = 0;
  	}
  	if (aimKey) {
  		if (espConfig.twerk == 1) {
@@ -2516,7 +2290,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}));
  			}, 300);
  		} else if (espConfig.twerk == 2) {
- 			temp4 = 1;
+ 			twerkActive = 1;
  			setTimeout(() => {
  				document.dispatchEvent(new KeyboardEvent('keydown', {
  					key: 'c',
@@ -2528,7 +2302,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}, 100);
  		}
  	} else {
- 		if (temp4 == 1) {
+ 		if (twerkActive == 1) {
  			setTimeout(() => {
  				document.dispatchEvent(new KeyboardEvent('keyup', {
  					key: 'c',
@@ -2538,7 +2312,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					bubbles: false
  				}));
  			}, 150);
- 			temp4 = 0;
+ 			twerkActive = 0;
  		}
  	}
  	worldCamera.quaternion = undefined;
@@ -2580,7 +2354,6 @@ input[type="range"]:hover::-moz-range-thumb {
  		const distanceB2 = getDist(camera.position, b.position, true);
  		return distanceA2 - distanceB2;
  	});
- 	let chunkLimit = 1;
  	for (const chunk of gameChunks) {
  		if (!chunk || !chunk.geometry) continue;
  		const chunkPositions = chunk.geometry.attributes.position.array;
@@ -2614,13 +2387,13 @@ input[type="range"]:hover::-moz-range-thumb {
  	const shouldAimbot = espConfig.aimbot === 3 || (espConfig.aimbot === 1 && aimKey) || (espConfig.aimbot === 2);
 
  	let zoom = espConfig.zoom;
- 	if (nKey) {
+ 	if (keyDown('n')) {
  		worldCamera.zoom = zoom * zoom * (1 + zoom / 2);
  		camera.zoom = zoom * zoom * (1 + zoom / 2);
- 	} else if (bKey) {
+ 	} else if (keyDown('b')) {
  		worldCamera.zoom = zoom * (1 + zoom / 2);
  		camera.zoom = zoom * (1 + zoom / 2);
- 	} else if (vKey) {
+ 	} else if (keyDown('v')) {
  		worldCamera.zoom = zoom;
  		camera.zoom = zoom;
  	} else {
@@ -2628,22 +2401,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		camera.zoom = 1;
  	}
  	try {
- 		const blockColors = {
- 			goldenChest: new THREE.Color(0xFF7F00), // Bright Vivid Orange (Gold-like, high visibility)
- 			ironChest: new THREE.Color(0xD8D8F0), // Cool Silvery-Gray (easier to see than pure white)
- 			woodenChest: new THREE.Color(0x8B4513), // SaddleBrown (natural wood tone)
- 			bombChest: new THREE.Color(0xFF3300), // Strong Red-Orange (intense and urgent)
- 			ironOre: new THREE.Color(0xB0C4DE), // LightSteelBlue (cool metallic tone)
- 			emeraldOre: new THREE.Color(0x50C878), // Emerald Green (classic gem look)
- 			rubyOre: new THREE.Color(0xE0115F), // Deep Ruby Red
- 			sapphireOre: new THREE.Color(0x0F52BA), // Sapphire Blue (deep and vivid)
- 			sulfurOre: new THREE.Color(0xFFFF00), // Bright Yellow (sulfur-like and highly visible)
- 			don1: new THREE.Color(0xADD8E6), // Light Blue (unchanged)
- 			don2: new THREE.Color(0xADD8E6), // Light Blue (unchanged)
- 			don3: new THREE.Color(0xADD8E6) // Light Blue (unchanged)
- 		};
-
- 		const keys2skip = {
+ 		const blockEspEnabled = {
  			goldenChest: espConfig.chestEsp,
  			ironChest: espConfig.chestEsp,
  			woodenChest: espConfig.chestEsp,
@@ -2659,15 +2417,13 @@ input[type="range"]:hover::-moz-range-thumb {
  		};
  		if (RenderBlocks) {
  			const playerPos = key2pos(worldCamera.position);
- 			let asdf = 0;
  			for (let key in RenderBlocks) {
- 				asdf += RenderBlocks[key].length;
- 				if (!keys2skip[key]) {
+ 				if (!blockEspEnabled[key]) {
  					for (let block of RenderBlocks[key]) {
  						block.logged = false;
  						if (block.myObject3D && block.myObject3D.renderBox) {
  							block.myObject3D.remove(block.myObject3D.renderBox);
- 							scene.remove(block.myObject3D); // Optional: remove entire object
+ 							scene.remove(block.myObject3D);
  							block.myObject3D.renderBox = null;
  							block.myObject3D = null;
  						}
@@ -2689,13 +2445,8 @@ input[type="range"]:hover::-moz-range-thumb {
  						uniqueBlocks.push(block);
  					}
  				}
- 				RenderBlocks[key] = uniqueBlocks; // Replace array to clean up dupes
- 				let color = blockColors[key] || new THREE.Color(0xffffff);
- 				const mat = new THREE.MeshBasicMaterial({
- 					color,
- 					transparent: true,
- 					opacity: 0.5
- 				});
+ 				RenderBlocks[key] = uniqueBlocks;
+ 				const mat = blockMaterials[key] || meshMats.block;
  				for (let i = 0; i < Math.min(espConfig.blockLimit, RenderBlocks[key].length); i++) {
  					let block = RenderBlocks[key][i];
  					let temp = {
@@ -2734,11 +2485,8 @@ input[type="range"]:hover::-moz-range-thumb {
  					block.myObject3D.position.z = block.z / 2 + 0.25;
  				}
  			}
- 			// console.log(asdf);
  		}
- 	} catch (e) {
- 		// console.error('Render error:', e);
- 	}
+ 	} catch (e) {}
  	let itemLimit = espConfig.itemLimit == 0 ? 1e10 : espConfig.itemLimit;
  	let first = true;
  	let spectating = false;
@@ -2748,7 +2496,6 @@ input[type="range"]:hover::-moz-range-thumb {
  		return distanceA2 - distanceB2;
  	});
  	let lowestAngle = 1e9;
- 	let lowestDistance = 1e9;
  	let entityIndex = 0;
  	let enemyIndex = 0;
  	let playerCount = 0;
@@ -2780,7 +2527,6 @@ input[type="range"]:hover::-moz-range-thumb {
  			const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  			let angleDifference = cameraVector.angleTo(targetVector);
  			lowestAngle = Math.min(lowestAngle, angleDifference);
- 			lowestDistance = Math.min(lowestDistance, getDist(selfPos, entity.position, false));
  		}
  	});
  	entities.forEach(entity => {
@@ -2847,9 +2593,6 @@ input[type="range"]:hover::-moz-range-thumb {
  				entity.myObject3D.add(sprite);
  				entity.myObject3D.sprite = sprite;
  			}
- 			if (friendCount != friends.length && entity.friend) {
- 				friendCount = friends.length;
- 			}
  			const playerMesh = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
  			entity.myObject3D.add(playerMesh);
  			entity.myObject3D.playerMesh = playerMesh;
@@ -2915,20 +2658,15 @@ input[type="range"]:hover::-moz-range-thumb {
 
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
- 			for (let i = 0; i < skinnedMesh.skeleton.bones.length; i++) {
- 				break;
- 				if (positionsAreEqual(entity.lastPosition, key2pos(entity.position))) {
- 					break;
- 				}
- 				if (i === 4) continue;
- 				let bone = skinnedMesh.skeleton.bones[i];
- 				let p1 = (Math.random() * 2 * Math.PI) - Math.PI;
- 				let p2 = (Math.random() * 2 * Math.PI) - Math.PI;
- 				let p3 = (Math.random() * 2 * Math.PI) - Math.PI;
- 				bone.rotation.set(bone.rotation._x + delta, bone.rotation._y + 0, bone.rotation._z + 0);
- 				delta += 0.001;
- 				i++;
- 			}
+ 			// Bone manipulation (disabled)
+ 			// for (let i = 0; i < skinnedMesh.skeleton.bones.length; i++) {
+ 			// 	if (positionsAreEqual(entity.lastPosition, key2pos(entity.position))) break;
+ 			// 	if (i === 4) continue;
+ 			// 	let bone = skinnedMesh.skeleton.bones[i];
+ 			// 	bone.rotation.set(bone.rotation._x + delta, bone.rotation._y + 0, bone.rotation._z + 0);
+ 			// 	delta += 0.001;
+ 			// 	i++;
+ 			// }
 
  			if (first && (entity.ennemy || espConfig.allEnnemies) && !entity.isFriend) {
  				first = false;
@@ -2959,7 +2697,7 @@ input[type="range"]:hover::-moz-range-thumb {
  						}, 70);
  					}
  					if (espConfig.autoHvH === 2 || espConfig.autoHvH === 3) {
- 						if (isSneak && !cKey) {
+ 						if (isSneak && !keyDown('c')) {
  							document.dispatchEvent(new KeyboardEvent('keydown', {
  								bubbles: true,
  								cancelable: true,
@@ -2969,7 +2707,7 @@ input[type="range"]:hover::-moz-range-thumb {
  								charCode: 67
  							}));
  							autoC = true
- 						} else if (cKey && !isSneak && autoC) {
+ 						} else if (keyDown('c') && !isSneak && autoC) {
  							document.dispatchEvent(new KeyboardEvent('keyup', {
  								bubbles: true,
  								cancelable: true,
@@ -3048,7 +2786,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
  			const shouldUseSneakHeight = isSneak || Date.now() - entity.lastSneak < espConfig.standUpDelay;
  			pos.y += shouldUseSneakHeight ? espConfig.sneakHeight : espConfig.heightLine;
- 			if (espConfig.gunDelay != 2 && space) {
+ 			if (espConfig.gunDelay != 2 && keyDown(' ')) {
  				pos.y -= espConfig.jumpOffset;
  			}
  			if (lookUp(selfPos, pos) && (shouldUseSneakHeight ? espConfig.sneakHeight < 0.875 : espConfig.heightLine < 1.25)) {
@@ -3097,61 +2835,59 @@ input[type="range"]:hover::-moz-range-thumb {
  				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  				const angleDifference = cameraVector.angleTo(targetVector);
  				if ((angleDifference < espConfig.maxAngleInRadians && angleDifference < aimbotTarget.angleDifference) || !espConfig.aimRadius) {
- 					const directionV3 = new THREE.Vector3();
- 					directionV3.subVectors(target, selfPos).normalize();
- 					raycaster.set(selfPos, directionV3);
- 					// raycaster.set(selfPos, dummy.getWorldDirection(new THREE.Vector3()));
+ 					const rayDir = new THREE.Vector3();
+ 					rayDir.subVectors(target, selfPos).normalize();
+ 					raycaster.set(selfPos, rayDir);
  					let behindBlock = false;
  					if (espConfig.aimbotIgnoreWall) {
  						aimbotTarget.angleDifference = angleDifference;
  						aimbotTarget.target = target;
  					} else {
-
- 						let max = 0;
- 						let depth = 1e9;
+ 						// Primary raycast: check if target is behind solid geometry
+ 						let totalHits = 0;
+ 						let wallDepth = 1e9;
  						for (const chunk of chunks) {
  							chunk.material.side = THREE.DoubleSide;
  							if (raycaster.ray.intersectsBox(chunk.box)) {
  								const hits = raycaster.intersectObject(chunk);
- 								const hit = hits[0];
- 								const end = hits[1];
- 								if (hit && hit.distance < distance) {
+ 								const entry = hits[0];
+ 								const exit = hits[1];
+ 								if (entry && entry.distance < distance) {
  									behindBlock = true;
- 									max += hits.length;
- 									if (end) depth = end.distance - hit.distance;
- 									if (!espConfig.multiPoint || max > 2) break;
+ 									totalHits += hits.length;
+ 									if (exit) wallDepth = exit.distance - entry.distance;
+ 									if (!espConfig.multiPoint || totalHits > 2) break;
  								}
  							}
  						}
- 						if (espConfig.waterFix && max == 1) behindBlock = false;
+ 						// Water produces only 1 hit (entry face, no exit) vs solid blocks which produce 2+
+ 						if (espConfig.waterFix && totalHits == 1) behindBlock = false;
 
+ 						// Multipoint: try offset points around the target to find a clear line of sight
  						for (let t of targets) {
  							distance = t.distanceTo(selfPos);
  							if (aimbotTarget.target) break;
  							if (!behindBlock) break;
  							if (!espConfig.multiPoint) break;
  							const isLowestAngle = angleDifference <= lowestAngle + 0.01;
- 							const isLowestDistance = entity.distance <= lowestDistance + 0.01;
- 							if ((max > 2 + (max % 2) || depth > 0.45) && !isLowestAngle && entity.enemyIndex !== indexToCheck) break;
- 							directionV3.subVectors(t, selfPos).normalize();
+ 							if ((totalHits > 2 + (totalHits % 2) || wallDepth > 0.45) && !isLowestAngle && entity.enemyIndex !== indexToCheck) break;
+ 							rayDir.subVectors(t, selfPos).normalize();
  							dummy.lookAt(t);
- 							raycaster.set(selfPos, directionV3);
- 							// raycaster.set(selfPos, dummy.getWorldDirection(new THREE.Vector3()));
+ 							raycaster.set(selfPos, rayDir);
  							behindBlock = false;
- 							let hitCount = 0;
- 							const pointDistance = t.distanceTo(selfPos);
+ 							let offsetHits = 0;
  							for (const chunk of chunks) {
  								if (raycaster.ray.intersectsBox(chunk.box)) {
  									const hits = raycaster.intersectObject(chunk);
- 									const hit = hits[0];
- 									if (hit && hit.distance < distance) {
+ 									const entry = hits[0];
+ 									if (entry && entry.distance < distance) {
  										behindBlock = true;
- 										hitCount += hits.length;
- 										if (hitCount > 1) break;
+ 										offsetHits += hits.length;
+ 										if (offsetHits > 1) break;
  									}
  								}
  							}
- 							if (espConfig.waterFix && hitCount == 1) behindBlock = false;
+ 							if (espConfig.waterFix && offsetHits == 1) behindBlock = false;
  							if (!behindBlock) target = t.clone();
  						}
 
@@ -3180,7 +2916,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	indexToCheck %= aliveEnemyCount;
  	targetCheckIndex++;
  	targetCheckIndex %= targetCheckInterval;
- 	if (espConfig.spinbot && !wKey && !aKey && !sKey && !dKey && !shootKey && !cKey && !space) {
+ 	if (espConfig.spinbot && !keyDown('w') && !keyDown('a') && !keyDown('s') && !keyDown('d') && !shootKey && !keyDown('c') && !keyDown(' ')) {
  		let tempRot = {
  			x: Math.random() * 10000 - 5000,
  			y: -1e9, //worldCamera.position.YbY,
@@ -3273,35 +3009,35 @@ input[type="range"]:hover::-moz-range-thumb {
  		for (const entity of entities) {
  			if (!entity.myObject3D.visible) continue;
  			if (entity.isPlayer && (entity.ennemy || espConfig.allEnnemies)) {
- 				let temp = entity.myObject3D.triggerMesh;
- 				let bp = key2pos(entity.position);
- 				let ofst = temp.scale.y / 2;
- 				temp.isTemp = true;
- 				temp.position.x = entity.predictedTargetPosition.x - bp.x;
- 				temp.position.y = entity.predictedTargetPosition.y - bp.y + ofst;
- 				temp.position.z = entity.predictedTargetPosition.z - bp.z;
- 				const hit = raycaster.intersectObject(temp);
- 				temp.position = bp;
+ 				const triggerMesh = entity.myObject3D.triggerMesh;
+ 				const basePos = key2pos(entity.position);
+ 				const halfHeight = triggerMesh.scale.y / 2;
+ 				triggerMesh.isTemp = true;
+ 				triggerMesh.position.x = entity.predictedTargetPosition.x - basePos.x;
+ 				triggerMesh.position.y = entity.predictedTargetPosition.y - basePos.y + halfHeight;
+ 				triggerMesh.position.z = entity.predictedTargetPosition.z - basePos.z;
+ 				const hit = raycaster.intersectObject(triggerMesh);
+ 				triggerMesh.position = basePos;
  				if (hit.length) {
  					hasHit = true;
  					if (entity.friend) {
  						hasHit = false;
  						break;
  					}
- 					const distance = hit[0].distance;
- 					let hitCount = 0;
+ 					const hitDistance = hit[0].distance;
+ 					let wallHits = 0;
  					for (const chunk of chunks) {
  						if (raycaster.ray.intersectsBox(chunk.box)) {
- 							const hitBlocks = raycaster.intersectObject(chunk);
- 							const hitBlock = hitBlocks[0];
- 							if (hitBlock && hitBlock.distance < distance) {
+ 							const chunkHits = raycaster.intersectObject(chunk);
+ 							if (chunkHits[0] && chunkHits[0].distance < hitDistance) {
  								hasHit = false;
- 								hitCount += hitBlocks.length;
- 								if (hitCount > 1) break;
+ 								wallHits += chunkHits.length;
+ 								if (wallHits > 1) break;
  							}
  						}
  					}
- 					if (hitCount == 1) hasHit = true;
+ 					// Single hit = water (passable), 2+ = solid wall
+ 					if (wallHits == 1) hasHit = true;
  					if (hasHit) {
  						targetDistance = getDist(selfPos, entity.position, false);
  						break;
@@ -3317,7 +3053,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
  	line.visible = espConfig.showLine;
 
- 	Math.random() < 1 && renderer.render(scene, camera);
+ 	renderer.render(scene, camera);
 
  	// Minimap
  	const scale = espConfig.mapZoom / 3;
@@ -3392,8 +3128,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	} else {
  		cube.visible = false;
  	}
- 	// worldScene.rotation.set(worldCamera.rotation._x, worldCamera.rotation._y, worldCamera.rotation._z);
- 	// worldScene.position.copy(worldCamera.position);
  	setTransform(camera, worldScene, false);
  	setTransform(camera, worldCamera, false);
  }
