@@ -187,6 +187,9 @@
  	thirdPerson: 0,
  	multiPoint: false,
  	waterFix: false,
+	silentAim: false,
+	ghostEsp: true,
+	ghostTracers: true,
  	multiPointOffset: 0.15,
  	multiPointOffsetForSniper: 0.12,
  	spawnIgnore: false,
@@ -247,6 +250,11 @@
  			type: 'checkbox',
  			label: 'Aim Radius',
  			key: 'aimRadius'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Silent Aim',
+ 			key: 'silentAim'
  		},
  		{
  			type: 'checkbox',
@@ -676,6 +684,16 @@
  			type: 'checkbox',
  			label: 'Water Mark',
  			key: 'waterMark'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Ghost ESP',
+ 			key: 'ghostEsp'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Ghost Tracers',
+ 			key: 'ghostTracers'
  		},
  	],
  	Config: [{
@@ -1451,6 +1469,16 @@ input[type="range"]:hover::-moz-range-thumb {
  	keysDown.delete(e.key.toLowerCase());
  });
 
+ // Freecam mouse interception
+ document.addEventListener('mousemove', (e) => {
+ 	if (!espConfig.freecam || document.pointerLockElement == null) return;
+ 	fcYaw -= e.movementX * 0.002;
+ 	fcPitch -= e.movementY * 0.002;
+ 	fcPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fcPitch));
+ 	fcCamera.quaternion.setFromEuler(new THREE.Euler(fcPitch, fcYaw, 0, 'YXZ'));
+ 	e.stopImmediatePropagation();
+ }, true);
+
  // Obfuscated keys
  let worldScene = null;
  let childrenKey = null;
@@ -1539,9 +1567,35 @@ input[type="range"]:hover::-moz-range-thumb {
  				object
  			}, object);
  			worldCamera = object;
+
+ 			// Proxy matrixWorld elements for freecam
+ 			const realElements = object[matrixWorldKey][matrixElKey];
+ 			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
+ 				get: function(target, prop) {
+ 					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 						const idx = Number(prop);
+ 						if (idx >= 0 && idx < 16) return fcCamera.matrixWorld.elements[idx];
+ 					}
+ 					return target[prop];
+ 				}
+ 			});
+
  			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
  				get: function(target, prop, receiver) {
- 					setTransform(camera, object, false);
+ 					// Restore silent aim snap before render
+ 					if (espConfig.silentAim && isSilentSnapped && worldCamera) {
+ 						worldCamera.rotation.copy(originalCameraRotation);
+ 						worldCamera.updateMatrixWorld(true);
+ 						isSilentSnapped = false;
+ 					}
+
+ 					if (!espConfig.freecam) {
+ 						setTransform(camera, object, false);
+ 					} else {
+ 						camera.position.copy(fcCamera.position);
+ 						camera.quaternion.copy(fcCamera.quaternion);
+ 						camera.updateMatrixWorld(true);
+ 					}
  					camera.near = worldCamera.near;
  					camera.far = worldCamera.far;
  					camera.aspect = worldCamera.aspect;
@@ -1845,6 +1899,69 @@ input[type="range"]:hover::-moz-range-thumb {
 
  const dummyLookAt = new THREE.PerspectiveCamera();
  const myDummy = new THREE.PerspectiveCamera();
+
+ // Silent aim state
+ let originalCameraRotation = new THREE.Euler();
+ let isSilentSnapped = false;
+
+ // Freecam desynced rotation state
+ let fcYaw = 0, fcPitch = 0;
+ const savedGhostPos = new THREE.Vector3();
+ let savedGhostRot = 0;
+ const fcCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+ fcCamera.rotation.order = 'YXZ';
+
+ // Ghost group for freecam original position
+ const ghostGroup = new THREE.Group();
+ ghostGroup.frustumCulled = false;
+ ghostGroup.visible = false;
+ const ghostBoxGeo = new THREE.BoxGeometry(0.55, 1.4, 0.55).translate(0, 0.7, 0);
+ const ghostMesh = new THREE.Mesh(ghostBoxGeo, new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0.35, depthTest: false }));
+ ghostMesh.frustumCulled = false;
+ ghostGroup.add(ghostMesh);
+ const ghostEdges = new THREE.LineSegments(new THREE.EdgesGeometry(ghostBoxGeo), new THREE.LineBasicMaterial({ color: 0xffff00, depthTest: false }));
+ ghostEdges.frustumCulled = false;
+ ghostGroup.add(ghostEdges);
+
+ function createGhostSprite() {
+ 	const canvas = document.createElement('canvas');
+ 	canvas.width = 256;
+ 	canvas.height = 64;
+ 	const ctx = canvas.getContext('2d');
+ 	ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+ 	ctx.fillRect(0, 0, canvas.width, canvas.height);
+ 	ctx.font = 'bold 32px Arial';
+ 	ctx.fillStyle = '#ffff00';
+ 	ctx.textAlign = 'center';
+ 	ctx.textBaseline = 'middle';
+ 	ctx.fillText('ORIGINAL POS', canvas.width / 2, canvas.height / 2);
+ 	const texture = new THREE.CanvasTexture(canvas);
+ 	const mat = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true });
+ 	const sprite = new THREE.Sprite(mat);
+ 	sprite.scale.set(2, 0.5, 1);
+ 	sprite.frustumCulled = false;
+ 	return sprite;
+ }
+ const ghostSprite = createGhostSprite();
+ ghostSprite.position.y = 1.9;
+ ghostGroup.add(ghostSprite);
+
+ const viewArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.4, 0), 1.2, 0xffff00, 0.4, 0.3);
+ viewArrow.line.material.depthTest = false;
+ viewArrow.cone.material.depthTest = false;
+ viewArrow.line.frustumCulled = false;
+ viewArrow.cone.frustumCulled = false;
+ ghostGroup.add(viewArrow);
+ scene.add(ghostGroup);
+
+ // Minimap self-arrow
+ const myCenterArrowGroup = new THREE.Group();
+ const myArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 0), 2, 0xffffff, 1.2, 1);
+ myArrow.line.material.depthTest = false;
+ myArrow.cone.material.depthTest = false;
+ myCenterArrowGroup.add(myArrow);
+ myCenterArrowGroup.visible = false;
+ scene.add(myCenterArrowGroup);
 
  const color = new THREE.Color();
 
@@ -2159,6 +2276,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		fpsCounter.lastTime = currentTime;
  	}
  	let orig = worldCamera.quaternion.clone();
+ 	if (worldCamera && !isSilentSnapped) {
+ 		originalCameraRotation.copy(worldCamera.rotation);
+ 	}
  	let aimKey = isRightClick;
  	let shootKey = isLeftClick;
 
@@ -2210,18 +2330,40 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	hackListElement.style.display = espConfig.hackList ? 'block' : 'none';
  	espConfig.friends = friends;
- 	let freecamMove = {
- 		x: 0,
- 		y: 0,
- 		z: 0
+ 	let freecamPos;
+ 	if (!espConfig.freecam) {
+ 		const rawMatrix = worldCamera[matrixWorldKey][matrixElKey];
+ 		const camMat = new THREE.Matrix4().fromArray(rawMatrix);
+ 		savedGhostPos.setFromMatrixPosition(camMat);
+ 		savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
+ 		fcCamera.position.copy(savedGhostPos);
+ 		fcCamera.quaternion.setFromRotationMatrix(camMat);
+ 		fcYaw = savedGhostRot;
+ 		fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
+ 		ghostGroup.visible = false;
+ 		freecamPos = camera.localToWorld(new THREE.Vector3(0, 0, 0));
+ 	} else {
+ 		let direction = new THREE.Vector3();
+ 		if (keyDown('i')) direction.z -= 1;
+ 		if (keyDown('k')) direction.z += 1;
+ 		if (keyDown('j')) direction.x -= 1;
+ 		if (keyDown('l')) direction.x += 1;
+ 		direction.normalize();
+ 		direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
+ 		direction.multiplyScalar(espConfig.freecamSpeed);
+ 		fcCamera.position.add(direction);
+ 		if (keyDown('o')) fcCamera.position.y += espConfig.freecamSpeed;
+ 		if (keyDown('u')) fcCamera.position.y -= espConfig.freecamSpeed;
+ 		fcCamera.updateMatrixWorld();
+ 		if (espConfig.ghostEsp) {
+ 			ghostGroup.visible = true;
+ 			ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
+ 			ghostGroup.rotation.set(0, savedGhostRot, 0);
+ 		} else {
+ 			ghostGroup.visible = false;
+ 		}
+ 		freecamPos = fcCamera.position.clone();
  	}
- 	if (keyDown('u')) freecamMove.y = -0.1;
- 	if (keyDown('o')) freecamMove.y = 0.1;
- 	if (keyDown('k')) freecamMove.z = 0.1;
- 	if (keyDown('i')) freecamMove.z = -0.1;
- 	if (keyDown('l')) freecamMove.x = 0.1;
- 	if (keyDown('j')) freecamMove.x = -0.1;
- 	let freecamPos = camera.localToWorld(new THREE.Vector3(freecamMove.x * espConfig.freecamSpeed, freecamMove.y * espConfig.freecamSpeed, (freecamMove.z * espConfig.freecamSpeed)));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
  	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
@@ -2986,6 +3128,13 @@ input[type="range"]:hover::-moz-range-thumb {
  			}, espConfig.aimDelay);
  		}
 
+ 		if (espConfig.silentAim) {
+ 			worldCamera.updateMatrixWorld(true);
+ 			isSilentSnapped = true;
+ 		} else {
+ 			isSilentSnapped = false;
+ 		}
+
  		wasAimbotActive = true;
  	} else {
  		offsetRot.pitch = clampOffsetPitch(realRot.pitch, offsetRot.pitch);
@@ -3051,9 +3200,16 @@ input[type="range"]:hover::-moz-range-thumb {
  	} else {
  		setFiring(false, targetDistance);
  	}
+ 	// Ghost tracer line from freecam to real position
+ 	if (espConfig.freecam && espConfig.ghostTracers) {
+ 		linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
+ 		linePositions.push(savedGhostPos.x, savedGhostPos.y - 0.7, savedGhostPos.z);
+ 		colorArray.push(1, 1, 0, 0.8);
+ 		colorArray.push(1, 1, 0, 0.8);
+ 	}
  	line.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colorArray, 4));
  	line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
- 	line.visible = espConfig.showLine;
+ 	line.visible = espConfig.showLine || (espConfig.freecam && espConfig.ghostTracers);
 
  	renderer.render(scene, camera);
 
@@ -3082,6 +3238,13 @@ input[type="range"]:hover::-moz-range-thumb {
  		minimapCamera.rotation.y = camera.rotation.y;
  		minimapCamera.updateProjectionMatrix();
 
+ 		// Minimap self-arrow
+ 		myCenterArrowGroup.visible = true;
+ 		myCenterArrowGroup.position.copy(camera.position);
+ 		myCenterArrowGroup.position.y += 1;
+ 		myCenterArrowGroup.rotation.set(0, camera.rotation.y, 0);
+ 		myArrow.scale.set(scale / 2, scale / 2, scale / 2);
+
  		renderer.getViewport(saveViewport);
  		renderer.getScissor(saveScissor);
  		let saveScissorTest = renderer.getScissorTest();
@@ -3094,6 +3257,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		renderer.setViewport(saveViewport);
  		renderer.setScissor(saveScissor);
  		renderer.setScissorTest(saveScissorTest);
+ 		myCenterArrowGroup.visible = false;
  	}
  	if (targetIndex >= playerCount) targetIndex = 0;
  	else if (targetIndex < 0) targetIndex = playerCount - 1;
@@ -3135,6 +3299,8 @@ input[type="range"]:hover::-moz-range-thumb {
  }
  window.addEventListener('resize', () => {
  	renderer.setSize(window.innerWidth, window.innerHeight);
+ 	fcCamera.aspect = window.innerWidth / window.innerHeight;
+ 	fcCamera.updateProjectionMatrix();
  });
 
  // Anti-AFK
