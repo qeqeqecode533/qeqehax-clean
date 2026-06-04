@@ -1359,6 +1359,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	if (e.key === 'ArrowDown') {
  		espConfig.freecam = (espConfig.freecam + 1) % 3;
+ 		resetFcKeys();
  		configChanged = true;
  	}
  	if (e.key === '|' || e.key === '\\') {
@@ -1442,6 +1443,8 @@ input[type="range"]:hover::-moz-range-thumb {
  // Key state tracking
  const keysDown = new Set();
  const keyDown = (key) => keysDown.has(key);
+ const fcKeys = { w: false, a: false, s: false, d: false, space: false, shift: false };
+ const resetFcKeys = () => { for (const k in fcKeys) fcKeys[k] = false; };
 
  document.addEventListener('keydown', (e) => {
  	keysDown.add(e.key.toLowerCase());
@@ -1468,6 +1471,29 @@ input[type="range"]:hover::-moz-range-thumb {
  document.addEventListener('keyup', (e) => {
  	keysDown.delete(e.key.toLowerCase());
  });
+
+ // Freecam WASD key interception (capture phase, blocks game input)
+ window.addEventListener('keydown', (e) => {
+ 	if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+ 	if (espConfig.freecam) {
+ 		if (e.code === 'KeyW') { fcKeys.w = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyA') { fcKeys.a = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyS') { fcKeys.s = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyD') { fcKeys.d = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'Space') { fcKeys.space = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { fcKeys.shift = true; e.stopImmediatePropagation(); }
+ 	}
+ }, true);
+ window.addEventListener('keyup', (e) => {
+ 	if (espConfig.freecam) {
+ 		if (e.code === 'KeyW') { fcKeys.w = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyA') { fcKeys.a = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyS') { fcKeys.s = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'KeyD') { fcKeys.d = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'Space') { fcKeys.space = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { fcKeys.shift = false; e.stopImmediatePropagation(); }
+ 	}
+ }, true);
 
  // Freecam mouse interception
  document.addEventListener('mousemove', (e) => {
@@ -1569,16 +1595,18 @@ input[type="range"]:hover::-moz-range-thumb {
  			worldCamera = object;
 
  			// Proxy matrixWorld elements for freecam
- 			const realElements = object[matrixWorldKey][matrixElKey];
- 			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
- 				get: function(target, prop) {
- 					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
- 						const idx = Number(prop);
- 						if (idx >= 0 && idx < 16) return fcCamera.matrixWorld.elements[idx];
+ 			if (object[matrixWorldKey] && object[matrixWorldKey][matrixElKey]) {
+ 				const realElements = object[matrixWorldKey][matrixElKey];
+ 				object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
+ 					get: function(target, prop) {
+ 						if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 							const idx = Number(prop);
+ 							if (idx >= 0 && idx < 16 && fcCamera.matrixWorld) return fcCamera.matrixWorld.elements[idx];
+ 						}
+ 						return target[prop];
  					}
- 					return target[prop];
- 				}
- 			});
+ 				});
+ 			}
 
  			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
  				get: function(target, prop, receiver) {
@@ -2331,39 +2359,44 @@ input[type="range"]:hover::-moz-range-thumb {
  	hackListElement.style.display = espConfig.hackList ? 'block' : 'none';
  	espConfig.friends = friends;
  	let freecamPos;
- 	if (!espConfig.freecam) {
- 		const rawMatrix = worldCamera[matrixWorldKey][matrixElKey];
- 		const camMat = new THREE.Matrix4().fromArray(rawMatrix);
- 		savedGhostPos.setFromMatrixPosition(camMat);
- 		savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
- 		fcCamera.position.copy(savedGhostPos);
- 		fcCamera.quaternion.setFromRotationMatrix(camMat);
- 		fcYaw = savedGhostRot;
- 		fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
- 		ghostGroup.visible = false;
- 		freecamPos = camera.localToWorld(new THREE.Vector3(0, 0, 0));
- 	} else {
- 		let direction = new THREE.Vector3();
- 		if (keyDown('i')) direction.z -= 1;
- 		if (keyDown('k')) direction.z += 1;
- 		if (keyDown('j')) direction.x -= 1;
- 		if (keyDown('l')) direction.x += 1;
- 		direction.normalize();
- 		direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
- 		direction.multiplyScalar(espConfig.freecamSpeed);
- 		fcCamera.position.add(direction);
- 		if (keyDown('o')) fcCamera.position.y += espConfig.freecamSpeed;
- 		if (keyDown('u')) fcCamera.position.y -= espConfig.freecamSpeed;
- 		fcCamera.updateMatrixWorld();
- 		if (espConfig.ghostEsp) {
- 			ghostGroup.visible = true;
- 			ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
- 			ghostGroup.rotation.set(0, savedGhostRot, 0);
- 		} else {
+ 	if (worldCamera && matrixWorldKey && matrixElKey) {
+ 		if (!espConfig.freecam) {
+ 			const rawMatrix = worldCamera[matrixWorldKey][matrixElKey];
+ 			const camMat = new THREE.Matrix4().fromArray(rawMatrix);
+ 			savedGhostPos.setFromMatrixPosition(camMat);
+ 			savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
+ 			fcCamera.position.copy(savedGhostPos);
+ 			fcCamera.quaternion.setFromRotationMatrix(camMat);
+ 			fcYaw = savedGhostRot;
+ 			fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
  			ghostGroup.visible = false;
+ 		} else {
+ 			let direction = new THREE.Vector3();
+ 			if (fcKeys.w) direction.z -= 1;
+ 			if (fcKeys.s) direction.z += 1;
+ 			if (fcKeys.a) direction.x -= 1;
+ 			if (fcKeys.d) direction.x += 1;
+ 			direction.normalize();
+ 			direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
+ 			direction.multiplyScalar(espConfig.freecamSpeed);
+ 			fcCamera.position.add(direction);
+ 			if (fcKeys.space) fcCamera.position.y += espConfig.freecamSpeed;
+ 			if (fcKeys.shift) fcCamera.position.y -= espConfig.freecamSpeed;
+ 			fcCamera.updateMatrixWorld();
+ 			savedGhostPos.copy(selfPos);
+ 			savedGhostPos.y += espConfig.heightLine;
+ 			savedGhostRot = worldCamera.rotation.y;
+ 			if (espConfig.ghostEsp) {
+ 				ghostGroup.visible = true;
+ 				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
+ 				ghostGroup.rotation.set(0, savedGhostRot, 0);
+ 				ghostGroup.updateMatrixWorld(true);
+ 			} else {
+ 				ghostGroup.visible = false;
+ 			}
  		}
- 		freecamPos = fcCamera.position.clone();
  	}
+ 	freecamPos = espConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
  	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
