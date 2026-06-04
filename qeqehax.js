@@ -1567,31 +1567,23 @@ input[type="range"]:hover::-moz-range-thumb {
  function checkWorldCamera(object) {
  	if (worldCamera && object.uuid === worldCamera.uuid) return;
  	let hasProjectionMatrix = false;
- 	let localMatrixWorldKey = null;
  	for (const key in object) {
  		const element = object[key];
  		if (!element) continue;
  		if (typeof element == 'object') {
- 			if (hasProjectionMatrix) continue;
  			const valueKey = Object.keys(element)[0];
- 			const value = element[valueKey];
- 			if (Array.isArray(value) && value[11] === -1) {
- 				hasProjectionMatrix = true;
- 				matrixElKey = valueKey;
- 				projectionMatrixKey = key;
+ 			if (Array.isArray(element[valueKey]) && element[valueKey][11] === -1) {
+ 				hasProjectionMatrix = true; matrixElKey = valueKey; projectionMatrixKey = key;
  			}
  		} else if (typeof element === 'function') {
  			const match = /verse'\]\(this\['([^']+)'\]\);/.exec(element.toString());
- 			if (match) localMatrixWorldKey = match[1];
+ 			if (match) matrixWorldKey = match[1];
  		}
- 		if (hasProjectionMatrix && localMatrixWorldKey) {
- 			if (!object[localMatrixWorldKey] || !object[localMatrixWorldKey][matrixElKey]) return;
- 			matrixWorldKey = localMatrixWorldKey;
- 			worldCamera = object;
 
- 			if (!object._origProjMatrix) object._origProjMatrix = object[projectionMatrixKey];
- 			object[projectionMatrixKey] = new Proxy(object._origProjMatrix, {
- 				get: function(target, prop, receiver) {
+ 		if (hasProjectionMatrix && matrixWorldKey) {
+ 			worldCamera = object;
+ 			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
+ 				get: function(target, prop) {
  					if (espConfig.silentAim && isSilentSnapped && worldCamera) {
  						worldCamera.rotation.copy(originalCameraRotation);
  						worldCamera.updateMatrixWorld(true);
@@ -1617,8 +1609,8 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			});
 
- 			if (!object._origMatrixEls) object._origMatrixEls = object[matrixWorldKey][matrixElKey];
- 			object[matrixWorldKey][matrixElKey] = new Proxy(object._origMatrixEls, {
+ 			const realElements = object[matrixWorldKey][matrixElKey];
+ 			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
  				get: function(target, prop) {
  					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
  						const idx = Number(prop);
@@ -1637,16 +1629,9 @@ input[type="range"]:hover::-moz-range-thumb {
  	for (const key in object) {
  		const element = object[key];
  		if (!element) continue;
- 		if (Array.isArray(element) && element.length === 9) {
- 			const value = element[0];
- 			if (value && typeof value === 'object' && value.hasOwnProperty('uuid')) {
- 				childrenKey = key;
- 			}
- 		}
+ 		if (Array.isArray(element) && element.length === 9 && element[0] && element[0].hasOwnProperty('uuid')) childrenKey = key;
+
  		if (childrenKey) {
- 			console.log('Found scene', {
- 				childrenKey
- 			}, object);
  			worldScene = object;
  			window.worldScene = object;
  			renderer.setAnimationLoop(animate);
@@ -1660,9 +1645,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	let viewModelUUID;
  	if (object[childrenKey].length === 4) {
  		viewModelUUID = object.uuid;
- 		console.log('Found viewmodel', {
- 			childrenKey
- 		}, object);
  	}
  	if (object.uuid === viewModelUUID) {
  		viewModel = object;
@@ -1676,9 +1658,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	let tempuuid;
  	if (object[childrenKey].length === 0) {
  		tempuuid = object.uuid;
- 		console.log('Found random object', {
- 			childrenKey
- 		}, object);
  	}
  	if (object.uuid === tempuuid) {
  		tempObject = object;
