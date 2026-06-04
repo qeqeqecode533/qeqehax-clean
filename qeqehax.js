@@ -2977,6 +2977,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				];
  				const dummy = new THREE.PerspectiveCamera();
  				setTransform(dummy, worldCamera, false);
+        dummy.position.copy(selfPos);
  				dummy.lookAt(target);
  				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
  				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
@@ -3085,7 +3086,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		aimbotTarget.target.z += Math.random() * (randomOffset * 2) - randomOffset;
  		// Calculate target look direction
  		setTransform(dummyLookAt, worldCamera, false);
- 		dummyLookAt.position = key2pos(worldCamera.position);
+ 		dummyLookAt.position = key2pos(selfPos);
  		dummyLookAt.lookAt(aimbotTarget.target);
  		const targetDir = xyz2YawPitch(dummyLookAt);
 
@@ -3158,10 +3159,12 @@ input[type="range"]:hover::-moz-range-thumb {
  	const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 2));
  	let targetDistance = -1;
  	if (shouldTrigger) {
-    const tempCam = camera.rotation.clone();
+    const tempCam = camera.clone();
     camera.rotation.copy(worldCamera.rotation);
+    camera.position.copy(selfPos);
  		raycaster.set(selfPos, camera.getWorldDirection(new THREE.Vector3()));
-    camera.rotation.copy(tempCam);
+    camera.rotation.copy(tempCam.rotation);
+    camera.position.copy(tempCam.position);
  		let hasHit = false;
  		for (const entity of entities) {
  			if (!entity.myObject3D.visible) continue;
