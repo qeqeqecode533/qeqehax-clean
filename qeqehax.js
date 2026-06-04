@@ -1565,10 +1565,9 @@ input[type="range"]:hover::-moz-range-thumb {
  };
 
  function checkWorldCamera(object) {
- 	if (worldCamera && object.uuid === worldCamera.uuid) {
- 		return;
- 	}
+ 	if (worldCamera && object.uuid === worldCamera.uuid) return;
  	let hasProjectionMatrix = false;
+ 	let localMatrixWorldKey = null;
  	for (const key in object) {
  		const element = object[key];
  		if (!element) continue;
@@ -1582,35 +1581,17 @@ input[type="range"]:hover::-moz-range-thumb {
  				projectionMatrixKey = key;
  			}
  		} else if (typeof element === 'function') {
- 			const code = element.toString();
- 			const match = /verse'\]\(this\['([^']+)'\]\);/.exec(code);
- 			if (match) {
- 				matrixWorldKey = match[1];
- 			}
+ 			const match = /verse'\]\(this\['([^']+)'\]\);/.exec(element.toString());
+ 			if (match) localMatrixWorldKey = match[1];
  		}
- 		if (hasProjectionMatrix && matrixWorldKey) {
- 			console.log('Found camera', {
- 				object
- 			}, object);
+ 		if (hasProjectionMatrix && localMatrixWorldKey) {
+ 			if (!object[localMatrixWorldKey] || !object[localMatrixWorldKey][matrixElKey]) return;
+ 			matrixWorldKey = localMatrixWorldKey;
+ 			console.log('Found camera', object);
  			worldCamera = object;
-
- 			// Proxy matrixWorld elements for freecam
- 			if (object[matrixWorldKey] && object[matrixWorldKey][matrixElKey]) {
- 				const realElements = object[matrixWorldKey][matrixElKey];
- 				object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
- 					get: function(target, prop) {
- 						if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
- 							const idx = Number(prop);
- 							if (idx >= 0 && idx < 16 && fcCamera.matrixWorld) return fcCamera.matrixWorld.elements[idx];
- 						}
- 						return target[prop];
- 					}
- 				});
- 			}
 
  			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
  				get: function(target, prop, receiver) {
- 					// Restore silent aim snap before render
  					if (espConfig.silentAim && isSilentSnapped && worldCamera) {
  						worldCamera.rotation.copy(originalCameraRotation);
  						worldCamera.updateMatrixWorld(true);
@@ -1618,7 +1599,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
 
  					if (!espConfig.freecam) {
- 						setTransform(camera, object, false);
+ 						setTransform(camera, worldCamera, false);
  					} else {
  						camera.position.copy(fcCamera.position);
  						camera.quaternion.copy(fcCamera.quaternion);
@@ -1626,12 +1607,22 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
  					camera.near = worldCamera.near;
  					camera.far = worldCamera.far;
- 					camera.aspect = worldCamera.aspect;
+ 					camera.aspect = window.innerWidth / window.innerHeight;
  					camera.fov = worldCamera.fov;
  					camera.updateProjectionMatrix();
- 					worldCamera = object;
  					window.worldCamera = object;
  					return Reflect.get(...arguments);
+ 				}
+ 			});
+
+ 			const realElements = object[matrixWorldKey][matrixElKey];
+ 			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
+ 				get: function(target, prop) {
+ 					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 						const idx = Number(prop);
+ 						if (idx >= 0 && idx < 16) return fcCamera.matrixWorld.elements[idx];
+ 					}
+ 					return target[prop];
  				}
  			});
  			break;
@@ -3332,8 +3323,6 @@ input[type="range"]:hover::-moz-range-thumb {
  }
  window.addEventListener('resize', () => {
  	renderer.setSize(window.innerWidth, window.innerHeight);
- 	fcCamera.aspect = window.innerWidth / window.innerHeight;
- 	fcCamera.updateProjectionMatrix();
  });
 
  // Anti-AFK
