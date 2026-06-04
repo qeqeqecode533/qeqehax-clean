@@ -2355,9 +2355,6 @@ input[type="range"]:hover::-moz-range-thumb {
  			if (fcKeys.space) fcCamera.position.y += espConfig.freecamSpeed;
  			if (fcKeys.shift) fcCamera.position.y -= espConfig.freecamSpeed;
  			fcCamera.updateMatrixWorld();
- 			savedGhostPos.copy(selfPos);
- 			savedGhostPos.y += espConfig.heightLine;
- 			savedGhostRot = worldCamera.rotation.y;
  			if (espConfig.ghostEsp) {
  				ghostGroup.visible = true;
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
@@ -2368,6 +2365,8 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
  		}
  	}
+
+ 	camera.updateMatrixWorld(true);
  	freecamPos = espConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
