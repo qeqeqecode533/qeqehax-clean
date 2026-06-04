@@ -1587,16 +1587,22 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (hasProjectionMatrix && localMatrixWorldKey) {
  			if (!object[localMatrixWorldKey] || !object[localMatrixWorldKey][matrixElKey]) return;
  			matrixWorldKey = localMatrixWorldKey;
- 			console.log('Found camera', object);
  			worldCamera = object;
 
- 			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
+ 			if (!object._origProjMatrix) object._origProjMatrix = object[projectionMatrixKey];
+ 			object[projectionMatrixKey] = new Proxy(object._origProjMatrix, {
  				get: function(target, prop, receiver) {
  					if (espConfig.silentAim && isSilentSnapped && worldCamera) {
  						worldCamera.rotation.copy(originalCameraRotation);
  						worldCamera.updateMatrixWorld(true);
  						isSilentSnapped = false;
  					}
+
+ 					camera.near = worldCamera.near;
+ 					camera.far = worldCamera.far;
+ 					camera.aspect = window.innerWidth / window.innerHeight;
+ 					camera.fov = worldCamera.fov;
+ 					camera.updateProjectionMatrix();
 
  					if (!espConfig.freecam) {
  						setTransform(camera, worldCamera, false);
@@ -1605,18 +1611,14 @@ input[type="range"]:hover::-moz-range-thumb {
  						camera.quaternion.copy(fcCamera.quaternion);
  						camera.updateMatrixWorld(true);
  					}
- 					camera.near = worldCamera.near;
- 					camera.far = worldCamera.far;
- 					camera.aspect = window.innerWidth / window.innerHeight;
- 					camera.fov = worldCamera.fov;
- 					camera.updateProjectionMatrix();
+ 					camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
  					window.worldCamera = object;
  					return Reflect.get(...arguments);
  				}
  			});
 
- 			const realElements = object[matrixWorldKey][matrixElKey];
- 			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
+ 			if (!object._origMatrixEls) object._origMatrixEls = object[matrixWorldKey][matrixElKey];
+ 			object[matrixWorldKey][matrixElKey] = new Proxy(object._origMatrixEls, {
  				get: function(target, prop) {
  					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
  						const idx = Number(prop);
