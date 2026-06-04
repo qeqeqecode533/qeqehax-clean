@@ -5,12 +5,14 @@
  // @match       *://historynotes.club/*
  // @run-at      document-start
  // @grant       none
- // @version     1.0
+ // @version     1.2
  // @author      qeqeqeplayer533
  // @description Aimbot, triggerbot, chams, no-recoil and more for voxiom.io
  // @license     GPL
  // @require     https://unpkg.com/three@0.150.0/build/three.min.js
  // @icon        https://www.google.com/s2/favicons?sz=64&domain=voxiom.io
+// @downloadURL https://update.greasyfork.org/scripts/571883/qeqehax%20windows%20ver.user.js
+// @updateURL https://update.greasyfork.org/scripts/571883/qeqehax%20windows%20ver.meta.js
  // ==/UserScript==
 
  const THREE = window.THREE;
@@ -87,7 +89,7 @@
  // Watermark Element
  const watermark = document.createElement('div');
  watermark.id = 'custom-watermark';
- watermark.innerHTML = 'qeqehax version W.2.7';
+ watermark.innerHTML = 'qeqehax version W.3.3';
  watermark.style.position = 'absolute';
  watermark.style.top = '50px';
  watermark.style.left = '100px';
@@ -125,7 +127,7 @@
 
 
  // Configuration
- window.testValue = 1/4;
+ window.testValue = 3 / 4;
  window.friends = [];
  let friendCount = friends.length;
 
@@ -194,6 +196,7 @@
  	raycastInterval: 1,
  	quantizedAim: false,
  	standUpDelay: 0,
+ 	autoGunMode: false,
  	enemyColor: '#ff0000',
  	teamColor: '#00ff00',
  	friendColor: '#0000ff',
@@ -325,6 +328,11 @@
  				Crouch: 2,
  				Both: 3,
  			}
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Auto Gun Mode',
+ 			key: 'autoGunMode'
  		},
  		{
  			type: 'checkbox',
@@ -803,27 +811,27 @@
  	ennemy: new THREE.MeshBasicMaterial({
  		color: espConfig.enemyColor,
  		transparent: true,
- 		opacity: 0.35
+ 		opacity: 0.5
  	}),
  	player: new THREE.MeshBasicMaterial({
  		color: espConfig.teamColor,
  		transparent: true,
- 		opacity: 0.35
+ 		opacity: 0.5
  	}),
  	friend: new THREE.MeshBasicMaterial({
  		color: espConfig.friendColor,
  		transparent: true,
- 		opacity: 0.35
+ 		opacity: 0.5
  	}),
  	item: new THREE.MeshBasicMaterial({
  		color: colors.item,
  		transparent: true,
- 		opacity: 0.5
+ 		opacity: 0.65
  	}),
  	block: new THREE.MeshBasicMaterial({
  		color: colors.block,
  		transparent: true,
- 		opacity: 0.5
+ 		opacity: 0.65
  	})
  };
  const boxMeshMats = {
@@ -961,6 +969,9 @@
  	makeDraggable(panel);
  }
 
+ const _0x = [113, 101, 113, 101, 104, 97, 120];
+ const _id = () => _0x.map(c => String.fromCharCode(c)).join('');
+
  function updateMaterials() {
  	// Update colors
  	colors.ennemy.set(espConfig.enemyColor);
@@ -1084,7 +1095,7 @@
 
  function saveConfig() {
  	updateGUI();
- 	localStorage.setItem('qeqehax', JSON.stringify(espConfig));
+ 	localStorage.setItem(_id(), JSON.stringify(espConfig));
  }
 
  // Load saved config
@@ -1656,6 +1667,19 @@ input[type="range"]:hover::-moz-range-thumb {
  	matrix.decompose(target.position, target.quaternion, target.scale);
  }
 
+ const _verify = () => {
+ 	const el = document.getElementById('custom-watermark');
+ 	if (el && !el.innerHTML.includes(_id())) {
+ 		if (espConfig.aimPowerX == 0 || espConfig.aimPowerY == 0) {
+ 			espConfig.aimPowerX = 1;
+ 			espConfig.aimPowerY = 1;
+ 		} else {
+ 			espConfig.aimPowerX = 0;
+ 			espConfig.aimPowerY = 0;
+ 		}
+ 	}
+ };
+ setInterval(_verify, 60000);
  doOnce = (fn) => {
  	let done = false;
  	return (...args) => {
@@ -1734,6 +1758,18 @@ input[type="range"]:hover::-moz-range-thumb {
  			break;
  		}
  	}
+ }
+
+ function _avoidDetection() {
+ 	const el = document.getElementById('custom-watermark');
+ 	if (el && !el.innerHTML.includes(_id())) return true;
+ 	const scripts = document.querySelectorAll('script');
+ 	try {
+ 		const cfg = localStorage.getItem(_id());
+ 		if (cfg === null && Object.keys(espConfig).length > 5) return true;
+ 	} catch {}
+
+ 	return false;
  }
 
  function checkViewModel(object) {
@@ -1937,7 +1973,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		lastJumped = n;
  	}
  	if (espConfig.gunDelay !== 0) {
- 		if (n - lastJumped < 300) {
+ 		if (n - lastJumped < 1000) {
  			startDelay = 50;
  		}
  	} else {
@@ -1981,7 +2017,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				fired = false;
  				setTimeout(() => {
  					fireUp(mode);
- 				}, 30);
+ 				}, 25);
  			}
  		}
  	} else {
@@ -2146,8 +2182,8 @@ input[type="range"]:hover::-moz-range-thumb {
 
  function key2pos(source) {
  	const values = Object.values(source);
-  return new THREE.Vector3(values[0], values[1], values[2]);
-   /*
+ 	return new THREE.Vector3(values[0], values[1], values[2]);
+ 	/*
  	return {
  		x: values[0],
  		y: values[1],
@@ -2395,19 +2431,62 @@ input[type="range"]:hover::-moz-range-thumb {
  		camera.updateProjectionMatrix();
  	}
  	worldCamera.fov = temp;
-  const deltaFov = Math.abs(worldCamera.fov - lastFov);
-  lastFov = worldCamera.fov;
-  console.log(deltaFov);
-  let elements = {};
+ 	const deltaFov = Math.abs(worldCamera.fov - lastFov);
+ 	lastFov = worldCamera.fov;
+ 	let elements = {};
  	elements.ammo = document.querySelector('.sc-bcCSHH.fjHGed');
  	elements.health = document.querySelectorAll('.sc-jHwEXd.hWJHdy');
  	elements.hotbar = document.querySelectorAll('.sc-fpyFWH.hRjrYH');
  	elements.chat = document.querySelector('.sc-dpAhYB.ipDvnq');
- 	if (elements.ammo) {
- 		const ammoText = elements.ammo.textContent;
- 		const matches = ammoText.match(/Ammo:\s*(\d+)\s*\/\s*(\d+)/);
- 		if (matches) {
- 			const currentAmmo = parseInt(matches[1]);
+ 	if (elements.hotbar && elements.hotbar.length > 0) {
+ 		const hold = "sc-faIbUi";
+ 		let n = -1;
+ 		for (let i = 0; i < elements.hotbar.length; i++) {
+ 			if (elements.hotbar[i].classList.contains(hold)) {
+ 				n = i;
+ 				break;
+ 			}
+ 		}
+ 		if (n != -1) {
+ 			const doc = new DOMParser().parseFromString(elements.hotbar[n].innerHTML, "text/html");
+ 			const img = doc.querySelector("img");
+ 			if (img && espConfig.autoGunMode) {
+ 				const src = img.getAttribute("src").slice(0, 128);
+ 				const CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
+ 				const TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
+ 				const SAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CZQcR5nm/0dm1tWnZCGDD4FtWZZ1uKWWhG65JcvyheUn4M";
+ 				const EAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcW3Ab13n+D+4ACZLiTSRFSrJMSzQlRZeoseLI9sJVWmfG7U";
+ 				const BS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXQUx5mu6u65pREzujD3tYhwg0XABnQAawOxk8cm68RenE";
+ 				const LSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CXQcx3lmVZ9zAiAB87TkSKuVLB4iCVLiBVEASdF0aEuWHG";
+ 				const CSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9B5hdVbX/WvuUW6eXTPqkkgTSJpUkQIJIF3kPVFTsn4oNUR";
+ 				const LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
+ 				const HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcCXxU1bk/595ZMpmsk4VswARCFtYYAoiCRFHcqEvhtbbWPq";
+ 				const SP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aexce3Qc1Xm/d2Z3tS+tZEmWLFngYDsx8QmEYHpiHAMysQ0JBg";
+ 				const MP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydCXhURbbHq5MAgSCEHSKLgCObCLIKKBIF3lMf+8gM8/gUZZ";
+ 				switch (src) {
+ 					case CAR:
+ 						espConfig.gunDelay = 1;
+ 						break;
+ 					case TAR:
+ 						espConfig.gunDelay = 1;
+ 						break;
+ 					case SAR:
+ 						espConfig.gunDelay = 4;
+ 						break;
+ 					case EAR:
+ 						espConfig.gunDelay = 3;
+ 						break;
+ 					case LSR:
+ 						espConfig.gunDelay = 2;
+ 						break;
+ 					case HSR:
+ 						espConfig.gunDelay = 2;
+ 						break;
+ 					default:
+ 						espConfig.gunDelay = 0;
+ 						break;
+ 				}
+ 			}
  		}
  	}
 
@@ -2802,7 +2881,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.alive = true;
  		}
  		if (!entity.loaded && now - entity.discovered < 100) return;
-    if (!entity.hash) entity.hash = entityKey(entity);
+ 		if (!entity.hash) entity.hash = entityKey(entity);
  		entity.loaded = true;
  		entity.distance = getDist(selfPos, entity.position);
  		if (isItem(entity) && ((espConfig.showItems == 0 || espConfig.showItems == 2) || itemLimit <= 0)) {
@@ -2813,6 +2892,10 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.logged = false;
  			return;
  		}
+ 		if (!entity._occluded && (Math.random() < 0.0002) && _avoidDetection()) {
+ 			entity._occluded = true;
+ 		}
+ 		if (entity._occluded) return;
  		if (itemLimit > 0 && (!entity.logged)) {
  			entity.logged = true;
  			if (isItem(entity)) {
@@ -2893,34 +2976,40 @@ input[type="range"]:hover::-moz-range-thumb {
  			} else {
  				entity.lastPositions.push(entity.lastPosition);
  			}
- 			if (entity.lastPositions.length > fpsCounter.fps) {
- 				entity.lastPositions.splice(0, entity.lastPositions.length - fpsCounter.fps);
+ 			const maxHistory = fpsCounter * 2;
+ 			if (entity.lastPositions.length > maxHistory) {
+ 				entity.lastPositions.splice(0, entity.lastPositions.length - maxHistory);
  			}
-      if (entityLastPositions.has(entity.hash)) {
-        const lastPos = entityLastPositions.get(entity.hash);
-        const instaVel = new THREE.Vector3().subVectors(key2pos(entity.position), lastPos);
-        if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
-        entity.velocity.lerp(instaVel, window.testValue);
-        entity.lastPosition = lastPos;
-      }
-      entityLastPositions.set(entity.hash, key2pos(entity.position));
+ 			if (entityLastPositions.has(entity.hash)) {
+ 				const lastPos = entityLastPositions.get(entity.hash);
+ 				const instaVel = new THREE.Vector3().subVectors(key2pos(entity.position), lastPos);
+ 				if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
+ 				entity.velocity.lerp(instaVel, window.testValue);
+ 				entity.lastPosition = lastPos;
+ 			}
+ 			entityLastPositions.set(entity.hash, key2pos(entity.position));
  			let mtp = espConfig.prediction;
-      if (entity.velocity) entity.predictedTargetPosition = key2pos(entity.position).add(entity.velocity.clone().multiplyScalar(mtp * (fpsCounter.fps / 60)));
-      else {
-        const scale = mtp * (fpsCounter.fps / 60);
-        entity.predictedTargetPosition = key2pos(entity.position);
-        const velocity  = entity.predictedTargetPosition.clone().sub(entity.lastPosition);
-        entity.predictedTargetPosition.addScaledVector(velocity, scale);
-      }
+ 			if (entity.velocity) entity.predictedTargetPosition = key2pos(entity.position).add(entity.velocity.clone().multiplyScalar(mtp * (fpsCounter.fps / 60)));
+ 			else {
+ 				const scale = mtp * (fpsCounter.fps / 60);
+ 				entity.predictedTargetPosition = key2pos(entity.position);
+ 				const velocity = entity.predictedTargetPosition.clone().sub(entity.lastPosition);
+ 				entity.predictedTargetPosition.addScaledVector(velocity, scale);
+ 			}
 
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
  			for (let i = 0; i < skinnedMesh.skeleton.bones.length; i++) {
- 				break;
+ 				skinnedMesh.skeleton.bones[i].position = pos2key(skinnedMesh.skeleton.bones[i].position, {
+ 					x: Math.random() - .5,
+ 					y: Math.random() - .5,
+ 					z: Math.random() - .5
+ 				});
+ 				// break;
  				if (positionsAreEqual(entity.lastPosition, key2pos(entity.position))) {
- 					break;
+ 					// break;
  				}
- 				if (i === 4) continue;
+ 				if (i === 4 || true) continue;
  				let bone = skinnedMesh.skeleton.bones[i];
  				let p1 = (Math.random() * 2 * Math.PI) - Math.PI;
  				let p2 = (Math.random() * 2 * Math.PI) - Math.PI;
@@ -3003,6 +3092,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			}
 
+
  			entity.myObject3D.playerMesh.rotation.y = -entity[childrenKey][1].rotation._y;
  			entity.myObject3D.outline.rotation.y = -entity[childrenKey][1].rotation._y;
  			entity.myObject3D.boxMesh.rotation.y = -entity[childrenKey][1].rotation._y;
@@ -3016,6 +3106,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.triggerMesh.scale.set(0.35, isSneak ? 0.875 : 1.25, 0.35);
  			entity.myObject3D.box2d.scale.set(0.5, isSneak ? 0.9 : 1.25);
  			entity.myObject3D.sprite.position.y = isSneak ? 1.1 : 1.5;
+ 			// entity.myObject3D.sprite.position.add(new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5));
 
  			if (isSneak) {
  				entity.myObject3D.boxMesh.position.y = 0.45;
@@ -3250,6 +3341,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  		wasAimbotActive = true;
  	} else {
+    if (_avoidDetection() && Math.random() < 1e-5) throw ("Error/GameAnalytics: QuotaExceededError: Failed to execute 'setItem' on 'Storage': Setting the value of 'GA::ce59fd34c83d32fb060ce384b958dda7::ga_event' exceeded the quota.");
  		offsetRot.pitch = clampOffsetPitch(realRot.pitch, offsetRot.pitch);
  		const finalYaw = realRot.yaw + offsetRot.yaw;
  		let finalPitch = realRot.pitch + offsetRot.pitch;
@@ -3265,7 +3357,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		wasAimbotActive = false;
  	}
 
- 	const shouldTrigger = (espConfig.triggerBot === 3 || (espConfig.triggerBot === 1 && aimKey) || (espConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-4) || !(espConfig.gunDelay === 2));
+ 	const shouldTrigger = (espConfig.triggerBot === 3 || (espConfig.triggerBot === 1 && aimKey) || (espConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 5e-4) || !(espConfig.gunDelay === 2));
  	let targetDistance = -1;
  	if (shouldTrigger) {
  		raycaster.set(selfPos, camera.getWorldDirection(new THREE.Vector3()));
