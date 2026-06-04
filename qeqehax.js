@@ -1,5 +1,5 @@
  // ==UserScript==
- // @name        qeqehax windows ver
+ // @name        qeqehax mac ver
  // @namespace   http://tampermonkey.net/
  // @match       *://voxiom.io/*
  // @match       *://historynotes.club/*
@@ -87,7 +87,7 @@
  // Watermark Element
  const watermark = document.createElement('div');
  watermark.id = 'custom-watermark';
- watermark.innerHTML = 'qeqehax version W.2.7';
+ watermark.innerHTML = 'qeqehax version M.2.7';
  watermark.style.position = 'absolute';
  watermark.style.top = '50px';
  watermark.style.left = '100px';
@@ -125,10 +125,9 @@
 
 
  // Configuration
- window.testValue = 1/4;
  window.friends = [];
- 
- let espConfig = {
+
+ let qeqehaxConfig = {
  	heightLine: 1.15,
  	sneakHeight: 0.77,
  	ennemyDistance: 50,
@@ -212,7 +211,7 @@
  			key: 'aimbot',
  			options: {
  				Off: 0,
- 				RightClick: 1,
+ 				LeftClick: 1,
  				Always: 2
  			}
  		},
@@ -222,7 +221,7 @@
  			key: 'triggerBot',
  			options: {
  				Off: 0,
- 				RightClick: 1,
+ 				LeftClick: 1,
  				Always: 2
  			}
  		},
@@ -766,7 +765,7 @@
  };
 
  // Default config for reset
- const defaultConfig = JSON.stringify(espConfig);
+ const defaultConfig = JSON.stringify(qeqehaxConfig);
 
  function resetGuiPositions() {
  	// Reset watermark position
@@ -789,22 +788,22 @@
  }
 
  const colors = {
- 	ennemy: new THREE.Color(espConfig.enemyColor),
- 	player: new THREE.Color(espConfig.teamColor),
- 	friend: new THREE.Color(espConfig.friendColor),
- 	item: new THREE.Color(espConfig.itemColor),
- 	block: new THREE.Color(espConfig.blockColor),
+ 	ennemy: new THREE.Color(qeqehaxConfig.enemyColor),
+ 	player: new THREE.Color(qeqehaxConfig.teamColor),
+ 	friend: new THREE.Color(qeqehaxConfig.friendColor),
+ 	item: new THREE.Color(qeqehaxConfig.itemColor),
+ 	block: new THREE.Color(qeqehaxConfig.blockColor),
  	self: new THREE.Color(0x00FFFF)
  };
  const outlineMats = {
  	ennemy: new THREE.LineBasicMaterial({
- 		color: espConfig.enemyColor
+ 		color: qeqehaxConfig.enemyColor
  	}),
  	player: new THREE.LineBasicMaterial({
- 		color: espConfig.teamColor
+ 		color: qeqehaxConfig.teamColor
  	}),
  	friend: new THREE.LineBasicMaterial({
- 		color: espConfig.friendColor
+ 		color: qeqehaxConfig.friendColor
  	}),
  	item: new THREE.LineBasicMaterial({
  		color: colors.item
@@ -818,17 +817,17 @@
  };
  const meshMats = {
  	ennemy: new THREE.MeshBasicMaterial({
- 		color: espConfig.enemyColor,
+ 		color: qeqehaxConfig.enemyColor,
  		transparent: true,
  		opacity: 0.35
  	}),
  	player: new THREE.MeshBasicMaterial({
- 		color: espConfig.teamColor,
+ 		color: qeqehaxConfig.teamColor,
  		transparent: true,
  		opacity: 0.35
  	}),
  	friend: new THREE.MeshBasicMaterial({
- 		color: espConfig.friendColor,
+ 		color: qeqehaxConfig.friendColor,
  		transparent: true,
  		opacity: 0.35
  	}),
@@ -845,17 +844,17 @@
  };
  const boxMeshMats = {
  	ennemy: new THREE.MeshBasicMaterial({
- 		color: espConfig.enemyColor,
+ 		color: qeqehaxConfig.enemyColor,
  		transparent: true,
  		opacity: meshMats.ennemy.opacity / 2
  	}),
  	player: new THREE.MeshBasicMaterial({
- 		color: espConfig.teamColor,
+ 		color: qeqehaxConfig.teamColor,
  		transparent: true,
  		opacity: meshMats.player.opacity / 2
  	}),
  	friend: new THREE.MeshBasicMaterial({
- 		color: espConfig.friendColor,
+ 		color: qeqehaxConfig.friendColor,
  		transparent: true,
  		opacity: meshMats.friend.opacity / 2
  	}),
@@ -890,9 +889,9 @@
  		if (control.type === 'checkbox') {
  			input = document.createElement('input');
  			input.type = 'checkbox';
- 			input.checked = espConfig[control.key];
+ 			input.checked = qeqehaxConfig[control.key];
  			input.addEventListener('change', () => {
- 				espConfig[control.key] = input.checked;
+ 				qeqehaxConfig[control.key] = input.checked;
  				saveConfig();
  			});
  		} else if (control.type === 'select') {
@@ -903,9 +902,9 @@
  				opt.text = option;
  				input.appendChild(opt);
  			}
- 			input.value = espConfig[control.key];
+ 			input.value = qeqehaxConfig[control.key];
  			input.addEventListener('change', () => {
- 				espConfig[control.key] = parseInt(input.value);
+ 				qeqehaxConfig[control.key] = parseInt(input.value);
  				saveConfig();
  			});
  		} else if (control.type === 'slider') {
@@ -917,17 +916,17 @@
  			input.min = control.min;
  			input.max = control.max;
  			input.step = control.step;
- 			input.value = espConfig[control.key];
+ 			input.value = qeqehaxConfig[control.key];
 
  			const numberInput = document.createElement('input');
  			numberInput.type = 'number';
  			numberInput.min = control.min;
  			numberInput.max = control.max;
  			numberInput.step = control.step;
- 			numberInput.value = espConfig[control.key];
+ 			numberInput.value = qeqehaxConfig[control.key];
 
  			input.addEventListener('input', () => {
- 				espConfig[control.key] = parseFloat(input.value);
+ 				qeqehaxConfig[control.key] = parseFloat(input.value);
  				numberInput.value = input.value;
  				saveConfig();
  			});
@@ -936,7 +935,7 @@
  				let value = parseFloat(numberInput.value);
  				if (value < control.min) value = control.min;
  				if (value > control.max) value = control.max;
- 				espConfig[control.key] = value;
+ 				qeqehaxConfig[control.key] = value;
  				input.value = value;
  				saveConfig();
  			});
@@ -950,7 +949,7 @@
  			input.type = 'text';
  			input.value = control.value;
  			input.addEventListener('change', () => {
- 				espConfig[control.key] = input.value;
+ 				qeqehaxConfig[control.key] = input.value;
  				saveConfig();
  			});
  		} else if (control.type === 'button') {
@@ -960,9 +959,9 @@
  		} else if (control.type === 'color') {
  			input = document.createElement('input');
  			input.type = 'color';
- 			input.value = espConfig[control.key];
+ 			input.value = qeqehaxConfig[control.key];
  			input.addEventListener('input', () => {
- 				espConfig[control.key] = input.value;
+ 				qeqehaxConfig[control.key] = input.value;
  				updateMaterials(); // Update ESP materials
  				updateGuiStyles(); // Update GUI styles
  				saveConfig();
@@ -980,43 +979,43 @@
 
  function updateMaterials() {
  	// Update colors
- 	colors.ennemy.set(espConfig.enemyColor);
- 	colors.player.set(espConfig.teamColor);
- 	colors.friend.set(espConfig.friendColor);
+ 	colors.ennemy.set(qeqehaxConfig.enemyColor);
+ 	colors.player.set(qeqehaxConfig.teamColor);
+ 	colors.friend.set(qeqehaxConfig.friendColor);
 
  	// Update materials
- 	meshMats.ennemy.color.set(espConfig.enemyColor);
- 	meshMats.player.color.set(espConfig.teamColor);
- 	meshMats.friend.color.set(espConfig.friendColor);
- 	meshMats.item.color.set(espConfig.itemColor);
- 	meshMats.block.color.set(espConfig.blockColor);
+ 	meshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
+ 	meshMats.player.color.set(qeqehaxConfig.teamColor);
+ 	meshMats.friend.color.set(qeqehaxConfig.friendColor);
+ 	meshMats.item.color.set(qeqehaxConfig.itemColor);
+ 	meshMats.block.color.set(qeqehaxConfig.blockColor);
 
- 	outlineMats.ennemy.color.set(espConfig.enemyColor);
- 	outlineMats.player.color.set(espConfig.teamColor);
- 	outlineMats.friend.color.set(espConfig.friendColor);
- 	outlineMats.item.color.set(espConfig.itemColor);
- 	outlineMats.block.color.set(espConfig.blockColor);
+ 	outlineMats.ennemy.color.set(qeqehaxConfig.enemyColor);
+ 	outlineMats.player.color.set(qeqehaxConfig.teamColor);
+ 	outlineMats.friend.color.set(qeqehaxConfig.friendColor);
+ 	outlineMats.item.color.set(qeqehaxConfig.itemColor);
+ 	outlineMats.block.color.set(qeqehaxConfig.blockColor);
 
- 	boxMeshMats.ennemy.color.set(espConfig.enemyColor);
- 	boxMeshMats.player.color.set(espConfig.teamColor);
- 	boxMeshMats.friend.color.set(espConfig.friendColor);
- 	boxMeshMats.item.color.set(espConfig.itemColor);
- 	boxMeshMats.block.color.set(espConfig.blockColor);
+ 	boxMeshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
+ 	boxMeshMats.player.color.set(qeqehaxConfig.teamColor);
+ 	boxMeshMats.friend.color.set(qeqehaxConfig.friendColor);
+ 	boxMeshMats.item.color.set(qeqehaxConfig.itemColor);
+ 	boxMeshMats.block.color.set(qeqehaxConfig.blockColor);
  }
 
  function updateGuiStyles() {
  	document.querySelectorAll('.gui-panel').forEach(panel => {
- 		panel.style.background = `rgba(${parseInt(espConfig.guiColor.slice(1, 3), 16)}, ${parseInt(espConfig.guiColor.slice(3, 5), 16)}, ${parseInt(espConfig.guiColor.slice(5, 7), 16)}, 0.8)`;
+ 		panel.style.background = `rgba(${parseInt(qeqehaxConfig.guiColor.slice(1, 3), 16)}, ${parseInt(qeqehaxConfig.guiColor.slice(3, 5), 16)}, ${parseInt(qeqehaxConfig.guiColor.slice(5, 7), 16)}, 0.8)`;
  	});
  }
 
  // Config management functions
  function exportConfig() {
  	updateGUI();
- 	const currentConfig = JSON.stringify(espConfig, null, 2);
+ 	const currentConfig = JSON.stringify(qeqehaxConfig, null, 2);
  	const element = document.createElement('a');
  	element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(currentConfig));
- 	element.setAttribute('download', espConfig.configName + '.json');
+ 	element.setAttribute('download', qeqehaxConfig.configName + '.json');
  	element.style.display = 'none';
  	document.body.appendChild(element);
  	element.click();
@@ -1032,7 +1031,7 @@
  		const reader = new FileReader();
  		reader.onload = (e) => {
  			const loadedConfig = JSON.parse(e.target.result);
- 			Object.assign(espConfig, loadedConfig);
+ 			Object.assign(qeqehaxConfig, loadedConfig);
  			guiContainer.innerHTML = '';
  			Object.keys(categories).forEach((category, index) => {
  				createPanel(category, categories[category], index);
@@ -1046,7 +1045,7 @@
  }
 
  function resetConfig() {
- 	Object.assign(espConfig, JSON.parse(defaultConfig));
+ 	Object.assign(qeqehaxConfig, JSON.parse(defaultConfig));
  	guiContainer.innerHTML = '';
  	Object.keys(categories).forEach((category, index) => {
  		createPanel(category, categories[category], index);
@@ -1057,18 +1056,18 @@
  function addFriend() {
  	const friendName = window.prompt("Enter name of friend to add:");
  	if (friendName) {
- 		espConfig.friends.push(friendName);
- 		friends = espConfig.friends;
+ 		qeqehaxConfig.friends.push(friendName);
+ 		friends = qeqehaxConfig.friends;
  		saveConfig();
  	}
  }
 
  function removeFriend() {
  	let friendList = "";
- 	for (let i = 0; i < espConfig.friends.length; i++) {
- 		friendList += espConfig.friends[i];
+ 	for (let i = 0; i < qeqehaxConfig.friends.length; i++) {
+ 		friendList += qeqehaxConfig.friends[i];
  		friendList += "(" + i + ")";
- 		if (i != espConfig.friends.length - 1) {
+ 		if (i != qeqehaxConfig.friends.length - 1) {
  			friendList += ", ";
  		}
  	}
@@ -1080,12 +1079,12 @@
  		return;
  	}
  	let index = parseInt(itemToRemove, 10);
- 	if (!isNaN(index) && index >= 0 && index < espConfig.friends.length) {
- 		removed = espConfig.friends.splice(index, 1);
+ 	if (!isNaN(index) && index >= 0 && index < qeqehaxConfig.friends.length) {
+ 		removed = qeqehaxConfig.friends.splice(index, 1);
  	} else {
- 		for (let i = 0; i < espConfig.friends.length; i++) {
- 			if (espConfig.friends[i] === itemToRemove) {
- 				removed = espConfig.friends.splice(i, 1);
+ 		for (let i = 0; i < qeqehaxConfig.friends.length; i++) {
+ 			if (qeqehaxConfig.friends[i] === itemToRemove) {
+ 				removed = qeqehaxConfig.friends.splice(i, 1);
  				break;
  			}
  		}
@@ -1095,20 +1094,20 @@
  	} else {
  		window.alert(itemToRemove + " not found.");
  	}
- 	friends = espConfig.friends;
+ 	friends = qeqehaxConfig.friends;
  	saveConfig();
  }
 
  function saveConfig() {
  	updateGUI();
- 	localStorage.setItem('qeqehax', JSON.stringify(espConfig));
+ 	localStorage.setItem('qeqehax', JSON.stringify(qeqehaxConfig));
  }
 
  // Load saved config
  const savedConfig = localStorage.getItem('qeqehax');
  if (savedConfig) {
  	console.log('Loaded config', savedConfig);
- 	Object.assign(espConfig, JSON.parse(savedConfig));
+ 	Object.assign(qeqehaxConfig, JSON.parse(savedConfig));
  	updateMaterials();
  	updateGuiStyles();
  }
@@ -1293,27 +1292,27 @@ input[type="range"]:hover::-moz-range-thumb {
 
  		const key = controlConfig.key;
  		if (controlConfig.type === 'checkbox') {
- 			input.checked = espConfig[key];
+ 			input.checked = qeqehaxConfig[key];
  			if (key === 'waterMark') {
- 				watermark.style.display = espConfig.waterMark ? 'block' : 'none';
+ 				watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  			}
  			if (key === 'playerCount') {
- 				playerCountElement.style.display = espConfig.playerCount ? 'block' : 'none';
+ 				playerCountElement.style.display = qeqehaxConfig.playerCount ? 'block' : 'none';
  			}
  			if (key === 'hackList') {
- 				hackListElement.style.display = espConfig.hackList ? 'block' : 'none';
+ 				hackListElement.style.display = qeqehaxConfig.hackList ? 'block' : 'none';
  			}
  		} else if (controlConfig.type === 'select') {
- 			input.value = espConfig[key];
- 			if (typeof espConfig[key] === 'boolean') espConfig[key] = 0;
+ 			input.value = qeqehaxConfig[key];
+ 			if (typeof qeqehaxConfig[key] === 'boolean') qeqehaxConfig[key] = 0;
  		} else if (controlConfig.type === 'slider') {
- 			input.value = espConfig[key];
+ 			input.value = qeqehaxConfig[key];
  			const numberInput = control.querySelector('input[type="number"]');
- 			if (numberInput) numberInput.value = espConfig[key];
+ 			if (numberInput) numberInput.value = qeqehaxConfig[key];
  		} else if (controlConfig.type === 'text') {
- 			input.value = espConfig[key];
+ 			input.value = qeqehaxConfig[key];
  		} else if (controlConfig.type === 'color') {
- 			input.value = espConfig[key];
+ 			input.value = qeqehaxConfig[key];
  		}
  	});
  	updateGuiStyles(); // Apply GUI color
@@ -1324,50 +1323,50 @@ input[type="range"]:hover::-moz-range-thumb {
  document.addEventListener('keydown', (e) => {
  	let configChanged = false;
  	if (e.key === '-' || e.key === '_') {
- 		espConfig.aimbot = (espConfig.aimbot + 1) % 3;
+ 		qeqehaxConfig.aimbot = (qeqehaxConfig.aimbot + 1) % 3;
  		configChanged = true;
  	}
  	if (e.key === '=' || e.key === '+') {
- 		espConfig.triggerBot = (espConfig.triggerBot + 1) % 3;
+ 		qeqehaxConfig.triggerBot = (qeqehaxConfig.triggerBot + 1) % 3;
  		configChanged = true;
  	}
  	if (e.key === '.' || e.key === '>') {
- 		espConfig.xray = (espConfig.xray + 1) % 3;
+ 		qeqehaxConfig.xray = (qeqehaxConfig.xray + 1) % 3;
  		configChanged = true;
  	}
  	if (e.key === 'ArrowUp') {
- 		espConfig.sprint = (espConfig.sprint + 1) % 2;
+ 		qeqehaxConfig.sprint = (qeqehaxConfig.sprint + 1) % 2;
  		configChanged = true;
  	}
  	if (e.key === ';' || e.key === ':') {
- 		espConfig.autoHvH = (espConfig.autoHvH + 1) % 4;
+ 		qeqehaxConfig.autoHvH = (qeqehaxConfig.autoHvH + 1) % 4;
  		configChanged = true;
  	}
  	if (e.key === '"' || e.key === "'") {
- 		espConfig.autoHvH = (espConfig.autoHvH - 1);
- 		while (espConfig.autoHvH < 0) espConfig.autoHvH += 4;
+ 		qeqehaxConfig.autoHvH = (qeqehaxConfig.autoHvH - 1);
+ 		while (qeqehaxConfig.autoHvH < 0) qeqehaxConfig.autoHvH += 4;
  		configChanged = true;
  	}
  	if (e.key === '[' || e.key === '{') {
- 		espConfig.gunDelay = (espConfig.gunDelay + 1) % 5;
+ 		qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay + 1) % 5;
  		configChanged = true;
  	}
  	if (e.key === ']' || e.key === '}') {
- 		espConfig.gunDelay = (espConfig.gunDelay - 1);
- 		while (espConfig.gunDelay < 0) espConfig.gunDelay += 5;
+ 		qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay - 1);
+ 		while (qeqehaxConfig.gunDelay < 0) qeqehaxConfig.gunDelay += 5;
  		configChanged = true;
  	}
  	if (e.key === 'ArrowDown') {
- 		espConfig.freecam = (espConfig.freecam + 1) % 3;
+ 		qeqehaxConfig.freecam = (qeqehaxConfig.freecam + 1) % 3;
  		resetFcKeys();
  		configChanged = true;
  	}
  	if (e.key === '|' || e.key === '\\') {
- 		espConfig.freelook = (espConfig.freelook + 1) % 2;
+ 		qeqehaxConfig.freelook = (qeqehaxConfig.freelook + 1) % 2;
  		configChanged = true;
  	}
  	if (e.key === 'Control') {
- 		espConfig.thirdPerson = (espConfig.thirdPerson + 1) % 2;
+ 		qeqehaxConfig.thirdPerson = (qeqehaxConfig.thirdPerson + 1) % 2;
  		configChanged = true;
  	}
  	if (e.key === 'ArrowLeft') {
@@ -1378,7 +1377,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		targetIndex++;
  	}
  	if (e.key === 'e' || e.key === 'E') {
- 		if (espConfig.autoClaimAds) {
+ 		if (qeqehaxConfig.autoClaimAds) {
  			setTimeout(() => {
  				claimAds();
  			}, 100);
@@ -1405,8 +1404,8 @@ input[type="range"]:hover::-moz-range-thumb {
  							foundRecoil = true;
  							Object.defineProperty(Object.prototype, key, {
  								get: () => {
- 									if (espConfig.noRecoil === 2) throw ("pdlmac");
- 									return espConfig.noRecoil != 0 ? 0 : item[key];
+ 									if (qeqehaxConfig.noRecoil === 2) throw ("pdlmac");
+ 									return qeqehaxConfig.noRecoil != 0 ? 0 : item[key];
  								},
  								set: () => {}
  							});
@@ -1448,7 +1447,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  document.addEventListener('keydown', (e) => {
  	keysDown.add(e.key.toLowerCase());
- 	if ((e.key === 'r' || e.key === 'R') && espConfig.fastReload) {
+ 	if ((e.key === 'r' || e.key === 'R') && qeqehaxConfig.fastReload) {
  		setTimeout(() => {
  			document.dispatchEvent(new WheelEvent('wheel', {
  				deltaY: 1,
@@ -1475,7 +1474,7 @@ input[type="range"]:hover::-moz-range-thumb {
  // Freecam WASD key interception (capture phase, blocks game input)
  window.addEventListener('keydown', (e) => {
  	if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
- 	if (espConfig.freecam) {
+ 	if (qeqehaxConfig.freecam) {
  		if (e.code === 'KeyW') { fcKeys.w = true; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyA') { fcKeys.a = true; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyS') { fcKeys.s = true; e.stopImmediatePropagation(); }
@@ -1485,7 +1484,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  }, true);
  window.addEventListener('keyup', (e) => {
- 	if (espConfig.freecam) {
+ 	if (qeqehaxConfig.freecam) {
  		if (e.code === 'KeyW') { fcKeys.w = false; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyA') { fcKeys.a = false; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyS') { fcKeys.s = false; e.stopImmediatePropagation(); }
@@ -1497,7 +1496,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  // Freecam mouse interception
  document.addEventListener('mousemove', (e) => {
- 	if (!espConfig.freecam || document.pointerLockElement == null) return;
+ 	if (!qeqehaxConfig.freecam || document.pointerLockElement == null) return;
  	fcYaw -= e.movementX * 0.002;
  	fcPitch -= e.movementY * 0.002;
  	fcPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fcPitch));
@@ -1521,7 +1520,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let saveViewport = new THREE.Vector4();
  let saveScissor = new THREE.Vector4();
  let minimapViewport = new THREE.Vector4(20, window.innerHeight - 250 - 20, 250, 250);
- const minimapCamera = new THREE.OrthographicCamera(-espConfig.mapZoom, espConfig.mapZoom, espConfig.mapZoom, -espConfig.mapZoom, 0.1, 1000);
+ const minimapCamera = new THREE.OrthographicCamera(-qeqehaxConfig.mapZoom, qeqehaxConfig.mapZoom, qeqehaxConfig.mapZoom, -qeqehaxConfig.mapZoom, 0.1, 1000);
  minimapCamera.rotation.order = 'YXZ';
  minimapCamera.position.set(0, 50, 0);
  minimapCamera.lookAt(0, 0, 0);
@@ -1584,7 +1583,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			worldCamera = object;
  			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
  				get: function(target, prop) {
- 					if (espConfig.silentAim && isSilentSnapped && worldCamera) {
+ 					if (qeqehaxConfig.silentAim && isSilentSnapped && worldCamera) {
  						worldCamera.rotation.copy(originalCameraRotation);
  						worldCamera.updateMatrixWorld(true);
  						isSilentSnapped = false;
@@ -1596,7 +1595,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					camera.fov = worldCamera.fov;
  					camera.updateProjectionMatrix();
 
- 					if (!espConfig.freecam) {
+ 					if (!qeqehaxConfig.freecam) {
  						setTransform(camera, worldCamera, false);
  					} else {
  						camera.position.copy(fcCamera.position);
@@ -1612,7 +1611,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			const realElements = object[matrixWorldKey][matrixElKey];
  			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
  				get: function(target, prop) {
- 					if (espConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 					if (qeqehaxConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
  						const idx = Number(prop);
  						if (idx >= 0 && idx < 16) return fcCamera.matrixWorld.elements[idx];
  					}
@@ -1814,21 +1813,21 @@ input[type="range"]:hover::-moz-range-thumb {
  let fired = false;
 
  function setFiring(shouldFire, targetDistance) {
- 	let mode = "mouse";
+ 	let mode = "key";
  	let n = Date.now();
  	let fireDelay;
  	let startDelay;
  	if (keyDown(' ')) {
  		lastJumped = n;
  	}
- 	if (espConfig.gunDelay !== 0) {
+ 	if (qeqehaxConfig.gunDelay !== 0) {
  		if (n - lastJumped < 300) {
  			startDelay = 50;
  		}
  	} else {
  		startDelay = 0;
  	}
- 	switch (espConfig.gunDelay) {
+ 	switch (qeqehaxConfig.gunDelay) {
  		case 0:
  			fireDelay = 0;
  			break;
@@ -2044,7 +2043,7 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function autoRespawn() {
- 	if (espConfig.autoRespawn === true) {
+ 	if (qeqehaxConfig.autoRespawn === true) {
  		const respawnbtn = document.querySelector('.sc-kdneuM.faxTIQ')
  		if (respawnbtn) {
  			respawnbtn.click();
@@ -2061,7 +2060,7 @@ input[type="range"]:hover::-moz-range-thumb {
  ];
 
  function adBlock() {
- 	if (!espConfig.adBlock) return;
+ 	if (!qeqehaxConfig.adBlock) return;
  	for (const sel of adSelectors) {
  		document.querySelectorAll(sel).forEach(el => el.remove());
  	}
@@ -2264,7 +2263,7 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function animate(time) {
- 	const targetCheckInterval = espConfig.raycastInterval;
+ 	const targetCheckInterval = qeqehaxConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
  	fpsCounter.frameCount++;
  	const currentTime = performance.now();
@@ -2279,19 +2278,19 @@ input[type="range"]:hover::-moz-range-thumb {
  	if (worldCamera && !isSilentSnapped) {
  		originalCameraRotation.copy(worldCamera.rotation);
  	}
- 	let aimKey = isRightClick;
- 	let shootKey = isLeftClick;
+ 	let aimKey = isLeftClick;
+ 	let shootKey = keyDown('f');
 
  	if (viewModel[childrenKey][4]) {
- 		if (espConfig.freecam === 2 || espConfig.hideViewModel) {
+ 		if (qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) {
  			viewModel[childrenKey][4].scale.set(0, 0, 0);
  		} else {
  			viewModel[childrenKey][4].scale.set(1, 1, 1);
  		}
  	}
- 	let fov = espConfig.customFov;
+ 	let fov = qeqehaxConfig.customFov;
  	let temp = worldCamera.fov;
- 	if (espConfig.lockFov) {
+ 	if (qeqehaxConfig.lockFov) {
  		worldCamera.fov = fov;
  		camera.fov = fov;
  		worldCamera.updateProjectionMatrix();
@@ -2310,17 +2309,17 @@ input[type="range"]:hover::-moz-range-thumb {
 
  	const cam1 = xyz2YawPitch(worldCamera);
  	const selfPos = key2pos(worldCamera.position);
- 	watermark.style.display = espConfig.waterMark ? 'block' : 'none';
+ 	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
- 	if (espConfig.hackList) {
+ 	if (qeqehaxConfig.hackList) {
  		let enabledHacks = [];
  		Object.values(categories).flat().forEach(control => {
  			let lab = control.label;
- 			if (control.type === 'checkbox' && espConfig[control.key] === true) {
+ 			if (control.type === 'checkbox' && qeqehaxConfig[control.key] === true) {
  				enabledHacks.push(lab);
- 			} else if (control.type === 'select' && espConfig[control.key] !== 0 && espConfig[control.key] !== false) {
+ 			} else if (control.type === 'select' && qeqehaxConfig[control.key] !== 0 && qeqehaxConfig[control.key] !== false) {
  				lab = lab.replace(/\s*\([^)]*\)$/, '');
- 				enabledHacks.push(`${lab}: ${Object.keys(control.options).find(key => control.options[key] === espConfig[control.key])}`);
+ 				enabledHacks.push(`${lab}: ${Object.keys(control.options).find(key => control.options[key] === qeqehaxConfig[control.key])}`);
  			}
  		});
  		hackListElement.innerHTML = 'Hack List';
@@ -2328,11 +2327,11 @@ input[type="range"]:hover::-moz-range-thumb {
  	} else {
  		hackListElement.innerHTML = 'Hack List';
  	}
- 	hackListElement.style.display = espConfig.hackList ? 'block' : 'none';
- 	espConfig.friends = friends;
+ 	hackListElement.style.display = qeqehaxConfig.hackList ? 'block' : 'none';
+ 	qeqehaxConfig.friends = friends;
  	let freecamPos;
  	if (worldCamera && matrixWorldKey && matrixElKey) {
- 		if (!espConfig.freecam) {
+ 		if (!qeqehaxConfig.freecam) {
  			const rawMatrix = worldCamera[matrixWorldKey][matrixElKey];
  			const camMat = new THREE.Matrix4().fromArray(rawMatrix);
  			savedGhostPos.setFromMatrixPosition(camMat);
@@ -2350,12 +2349,12 @@ input[type="range"]:hover::-moz-range-thumb {
  			if (fcKeys.d) direction.x += 1;
  			direction.normalize();
  			direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
- 			direction.multiplyScalar(espConfig.freecamSpeed);
+ 			direction.multiplyScalar(qeqehaxConfig.freecamSpeed);
  			fcCamera.position.add(direction);
- 			if (fcKeys.space) fcCamera.position.y += espConfig.freecamSpeed;
- 			if (fcKeys.shift) fcCamera.position.y -= espConfig.freecamSpeed;
+ 			if (fcKeys.space) fcCamera.position.y += qeqehaxConfig.freecamSpeed;
+ 			if (fcKeys.shift) fcCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			fcCamera.updateMatrixWorld();
- 			if (espConfig.ghostEsp) {
+ 			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
  				ghostGroup.rotation.set(0, savedGhostRot, 0);
@@ -2367,7 +2366,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
 
  	camera.updateMatrixWorld(true);
- 	freecamPos = espConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
+ 	freecamPos = qeqehaxConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
  	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
@@ -2382,7 +2381,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		cube.position.y += 0.625;
  		cube.position.y -= 1.15;
  	}
- 	if (espConfig.sprint && keyDown('w')) {
+ 	if (qeqehaxConfig.sprint && keyDown('w')) {
  		sprintActive = 1;
  		setTimeout(() => {
  			document.dispatchEvent(new KeyboardEvent('keydown', {
@@ -2405,7 +2404,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}, 10);
  		}
  	}
- 	if ((!espConfig.sprint || !keyDown('w')) && sprintActive == 1) {
+ 	if ((!qeqehaxConfig.sprint || !keyDown('w')) && sprintActive == 1) {
  		setTimeout(() => {
  			document.dispatchEvent(new KeyboardEvent('keyup', {
  				key: 'Shift',
@@ -2418,7 +2417,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		sprintActive = 0;
  	}
  	if (aimKey) {
- 		if (espConfig.twerk == 1) {
+ 		if (qeqehaxConfig.twerk == 1) {
  			setTimeout(() => {
  				document.dispatchEvent(new KeyboardEvent('keydown', {
  					key: 'c',
@@ -2437,7 +2436,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					bubbles: false
  				}));
  			}, 300);
- 		} else if (espConfig.twerk == 2) {
+ 		} else if (qeqehaxConfig.twerk == 2) {
  			twerkActive = 1;
  			setTimeout(() => {
  				document.dispatchEvent(new KeyboardEvent('keydown', {
@@ -2469,9 +2468,9 @@ input[type="range"]:hover::-moz-range-thumb {
  	const lineOrigin = camera.localToWorld(new THREE.Vector3(0, 0, -10));
  	const linePositions = [];
  	crosshair.position.z = calculateValue(0.02);
- 	crosshair2.position.z = calculateValue(espConfig.maxAngleInRadians);
- 	crosshair.visible = (espConfig.customCrosshair == 2) || (espConfig.customCrosshair == 1 && !aimKey);
- 	crosshair2.visible = espConfig.aimRadius;
+ 	crosshair2.position.z = calculateValue(qeqehaxConfig.maxAngleInRadians);
+ 	crosshair.visible = (qeqehaxConfig.customCrosshair == 2) || (qeqehaxConfig.customCrosshair == 1 && !aimKey);
+ 	crosshair2.visible = qeqehaxConfig.aimRadius;
  	const colorArray = [];
  	if (targetCheckIndex == 0) {
  		aimbotTarget = {
@@ -2484,15 +2483,15 @@ input[type="range"]:hover::-moz-range-thumb {
  			const skinnedMesh = aimbotTarget.entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
  			const position = key2pos(aimbotTarget.entity.position);
- 			const shouldUseSneakHeight = isSneak || Date.now() - aimbotTarget.entity.lastSneak < espConfig.standUpDelay;
+ 			const shouldUseSneakHeight = isSneak || Date.now() - aimbotTarget.entity.lastSneak < qeqehaxConfig.standUpDelay;
  			let temp;
- 			if (shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y > 0.875) temp = aimbotTarget.entity.aimPointOffset.y - (espConfig.heightLine - espConfig.sneakHeight);
- 			else if (!shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y <= 0.875) temp = aimbotTarget.entity.aimPointOffset.y + (espConfig.heightLine - espConfig.sneakHeight);
+ 			if (shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y > 0.875) temp = aimbotTarget.entity.aimPointOffset.y - (qeqehaxConfig.heightLine - qeqehaxConfig.sneakHeight);
+ 			else if (!shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y <= 0.875) temp = aimbotTarget.entity.aimPointOffset.y + (qeqehaxConfig.heightLine - qeqehaxConfig.sneakHeight);
  			else temp = aimbotTarget.entity.aimPointOffset.y;
  			const x = position.x + aimbotTarget.entity.aimPointOffset.x;
  			const y = position.y + temp;
  			const z = position.z + aimbotTarget.entity.aimPointOffset.z;
- 			if (!espConfig.quantizedAim) aimbotTarget.target = new THREE.Vector3(x, y, z);
+ 			if (!qeqehaxConfig.quantizedAim) aimbotTarget.target = new THREE.Vector3(x, y, z);
  		}
  	}
  	const chunks = [];
@@ -2517,9 +2516,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  		const myChunk = chunk.myChunk;
  		if (chunk.material) {
- 			chunk.material.wireframe = (espConfig.xray == 1);
+ 			chunk.material.wireframe = (qeqehaxConfig.xray == 1);
  			let keys = Object.keys(chunk.material);
- 			chunk.material[keys[18]] = !(espConfig.xray == 2);
+ 			chunk.material[keys[18]] = !(qeqehaxConfig.xray == 2);
  		}
  		setTransform(myChunk, chunk, false);
  		myChunk.updateMatrixWorld();
@@ -2532,9 +2531,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		const distanceB = getDist(camera.position, b.position, false);
  		return distanceB - distanceA;
  	});
- 	const shouldAimbot = espConfig.aimbot === 3 || (espConfig.aimbot === 1 && aimKey) || (espConfig.aimbot === 2);
+ 	const shouldAimbot = qeqehaxConfig.aimbot === 3 || (qeqehaxConfig.aimbot === 1 && aimKey) || (qeqehaxConfig.aimbot === 2);
 
- 	let zoom = espConfig.zoom;
+ 	let zoom = qeqehaxConfig.zoom;
  	if (keyDown('n')) {
  		worldCamera.zoom = zoom * zoom * (1 + zoom / 2);
  		camera.zoom = zoom * zoom * (1 + zoom / 2);
@@ -2550,18 +2549,18 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	try {
  		const blockEspEnabled = {
- 			goldenChest: espConfig.chestEsp,
- 			ironChest: espConfig.chestEsp,
- 			woodenChest: espConfig.chestEsp,
- 			bombChest: espConfig.chestEsp,
- 			ironOre: espConfig.oreEsp,
- 			emeraldOre: espConfig.oreEsp,
- 			rubyOre: espConfig.oreEsp,
- 			sapphireOre: espConfig.oreEsp,
- 			sulfurOre: espConfig.oreEsp,
- 			don1: espConfig.dungeonBlockEsp,
- 			don2: espConfig.dungeonBlockEsp,
- 			don3: espConfig.dungeonBlockEsp
+ 			goldenChest: qeqehaxConfig.chestEsp,
+ 			ironChest: qeqehaxConfig.chestEsp,
+ 			woodenChest: qeqehaxConfig.chestEsp,
+ 			bombChest: qeqehaxConfig.chestEsp,
+ 			ironOre: qeqehaxConfig.oreEsp,
+ 			emeraldOre: qeqehaxConfig.oreEsp,
+ 			rubyOre: qeqehaxConfig.oreEsp,
+ 			sapphireOre: qeqehaxConfig.oreEsp,
+ 			sulfurOre: qeqehaxConfig.oreEsp,
+ 			don1: qeqehaxConfig.dungeonBlockEsp,
+ 			don2: qeqehaxConfig.dungeonBlockEsp,
+ 			don3: qeqehaxConfig.dungeonBlockEsp
  		};
  		if (RenderBlocks) {
  			const playerPos = key2pos(worldCamera.position);
@@ -2595,7 +2594,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  				RenderBlocks[key] = uniqueBlocks;
  				const mat = blockMaterials[key] || meshMats.block;
- 				for (let i = 0; i < Math.min(espConfig.blockLimit, RenderBlocks[key].length); i++) {
+ 				for (let i = 0; i < Math.min(qeqehaxConfig.blockLimit, RenderBlocks[key].length); i++) {
  					let block = RenderBlocks[key][i];
  					let temp = {
  						x: block.x / 2,
@@ -2635,7 +2634,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
  		}
  	} catch (e) {}
- 	let itemLimit = espConfig.itemLimit == 0 ? 1e10 : espConfig.itemLimit;
+ 	let itemLimit = qeqehaxConfig.itemLimit == 0 ? 1e10 : qeqehaxConfig.itemLimit;
  	let first = true;
  	let spectating = false;
  	entities.sort((a, b) => {
@@ -2659,7 +2658,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.index = entityIndex;
  			entityIndex++;
  			playerCount++;
- 			if (entity.isEnnemy || espConfig.allEnnemies) {
+ 			if (entity.isEnnemy || qeqehaxConfig.allEnnemies) {
  				entity.enemyIndex = enemyIndex;
  				enemyIndex++;
  			} else {
@@ -2699,11 +2698,11 @@ input[type="range"]:hover::-moz-range-thumb {
     if (!entity.hash) entity.hash = entityKey(entity);
  		entity.loaded = true;
  		entity.distance = getDist(selfPos, entity.position);
- 		if (isItem(entity) && ((espConfig.showItems == 0 || espConfig.showItems == 2) || itemLimit <= 0)) {
+ 		if (isItem(entity) && ((qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 2) || itemLimit <= 0)) {
  			entity.logged = false;
  			return;
  		}
- 		if (isBlock(entity) && ((espConfig.showItems == 0 || espConfig.showItems == 1) || itemLimit <= 0)) {
+ 		if (isBlock(entity) && ((qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 1) || itemLimit <= 0)) {
  			entity.logged = false;
  			return;
  		}
@@ -2791,11 +2790,11 @@ input[type="range"]:hover::-moz-range-thumb {
         const lastPos = entityLastPositions.get(entity.hash);
         const instaVel = new THREE.Vector3().subVectors(key2pos(entity.position), lastPos);
         if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
-        entity.velocity.lerp(instaVel, window.testValue);
+        entity.velocity.lerp(instaVel, 0.7);
         entity.lastPosition = lastPos;
       }
       entityLastPositions.set(entity.hash, key2pos(entity.position));
- 			let mtp = espConfig.prediction;
+ 			let mtp = qeqehaxConfig.prediction;
       if (entity.velocity) entity.predictedTargetPosition = key2pos(entity.position).add(entity.velocity.clone().multiplyScalar(mtp * (fpsCounter.fps / 60)));
       else {
         const scale = mtp * (fpsCounter.fps / 60);
@@ -2816,12 +2815,12 @@ input[type="range"]:hover::-moz-range-thumb {
  			// 	i++;
  			// }
 
- 			if (first && (entity.ennemy || espConfig.allEnnemies) && !entity.isFriend) {
+ 			if (first && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.isFriend) {
  				first = false;
  				if (aimKey) {
  					let current = key2pos(entity.position)
  					let speed = current.y - entity.lastPosition.y;
- 					if (speed >= 0.1 && (espConfig.autoHvH === 1 || espConfig.autoHvH === 3)) {
+ 					if (speed >= 0.1 && (qeqehaxConfig.autoHvH === 1 || qeqehaxConfig.autoHvH === 3)) {
  						// Simulate spacebar press
  						document.dispatchEvent(new KeyboardEvent('keydown', {
  							bubbles: true,
@@ -2844,7 +2843,7 @@ input[type="range"]:hover::-moz-range-thumb {
  							}));
  						}, 70);
  					}
- 					if (espConfig.autoHvH === 2 || espConfig.autoHvH === 3) {
+ 					if (qeqehaxConfig.autoHvH === 2 || qeqehaxConfig.autoHvH === 3) {
  						if (isSneak && !keyDown('c')) {
  							document.dispatchEvent(new KeyboardEvent('keydown', {
  								bubbles: true,
@@ -2869,7 +2868,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
  				}
  			}
- 			if (espConfig.freecam == 2 && entity.isPlayer && (entity.playerName == specTarg || (entity.index == targetIndex && !spectating))) {
+ 			if (qeqehaxConfig.freecam == 2 && entity.isPlayer && (entity.playerName == specTarg || (entity.index == targetIndex && !spectating))) {
  				if (entity.playerName == specTarg) spectating = true;
  				freecamPos = key2pos(entity.position);
  				freecamPos.y += isSneak ? 0.775 : 1.15;
@@ -2878,7 +2877,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				if (freecamRot.pitch > 89) freecamRot.pitch = 89;
  				else if (freecamRot.pitch < -89) freecamRot.pitch = -89;
  				freecamRot = yawPitch2XYZ(freecamRot);
- 				if (!espConfig.freelook) {
+ 				if (!qeqehaxConfig.freelook) {
  					worldCamera.rotation.set(freecamRot.x, freecamRot.y, freecamRot.z);
  					camera.position = key2pos(worldCamera.position);
  					let forward = isSneak ? -0.25 : -0.15;
@@ -2914,44 +2913,44 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
 
  			entity.myObject3D.visible = true;
- 			entity.myObject3D.playerMesh.visible = espConfig.showPlayer === 2 || (espConfig.showPlayer === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.boxMesh.visible = espConfig.showBox === 2 || (espConfig.showBox === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.outline.visible = espConfig.showOutline === 2 || (espConfig.showOutline === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.playerWireframe.visible = espConfig.showWireframe === 2 || (espConfig.showWireframe === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.box2d.visible = espConfig.show2dBox === 2 || (espConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.sprite.visible = espConfig.showNameTags && !entity.ennemy;
+ 			entity.myObject3D.playerMesh.visible = qeqehaxConfig.showPlayer === 2 || (qeqehaxConfig.showPlayer === 1 && (entity.ennemy || entity.friend));
+ 			entity.myObject3D.boxMesh.visible = qeqehaxConfig.showBox === 2 || (qeqehaxConfig.showBox === 1 && (entity.ennemy || entity.friend));
+ 			entity.myObject3D.outline.visible = qeqehaxConfig.showOutline === 2 || (qeqehaxConfig.showOutline === 1 && (entity.ennemy || entity.friend));
+ 			entity.myObject3D.playerWireframe.visible = qeqehaxConfig.showWireframe === 2 || (qeqehaxConfig.showWireframe === 1 && (entity.ennemy || entity.friend));
+ 			entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
+ 			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy;
  			entity.myObject3D.triggerMesh.visible = debug;
 
  			setTransform(entity.myObject3D, entity, false);
 
  			const pos = entity.myObject3D.position.clone();
- 			if (espConfig.prediction > 0) {
+ 			if (qeqehaxConfig.prediction > 0) {
  				pos.x = entity.predictedTargetPosition.x;
  				pos.y = entity.predictedTargetPosition.y;
  				pos.z = entity.predictedTargetPosition.z;
  			} else {
  				pos.copy(key2pos(entity.position));
  			}
- 			const shouldUseSneakHeight = isSneak || Date.now() - entity.lastSneak < espConfig.standUpDelay;
- 			pos.y += shouldUseSneakHeight ? espConfig.sneakHeight : espConfig.heightLine;
- 			if (espConfig.gunDelay != 2 && keyDown(' ')) {
- 				pos.y -= espConfig.jumpOffset;
+ 			const shouldUseSneakHeight = isSneak || Date.now() - entity.lastSneak < qeqehaxConfig.standUpDelay;
+ 			pos.y += shouldUseSneakHeight ? qeqehaxConfig.sneakHeight : qeqehaxConfig.heightLine;
+ 			if (qeqehaxConfig.gunDelay != 2 && keyDown(' ')) {
+ 				pos.y -= qeqehaxConfig.jumpOffset;
  			}
- 			if (lookUp(selfPos, pos) && (shouldUseSneakHeight ? espConfig.sneakHeight < 0.875 : espConfig.heightLine < 1.25)) {
- 				pos.y += Math.min(0.1, (shouldUseSneakHeight ? 0.875 - espConfig.sneakHeight : 1.25 - espConfig.heightLine));
+ 			if (lookUp(selfPos, pos) && (shouldUseSneakHeight ? qeqehaxConfig.sneakHeight < 0.875 : qeqehaxConfig.heightLine < 1.25)) {
+ 				pos.y += Math.min(0.1, (shouldUseSneakHeight ? 0.875 - qeqehaxConfig.sneakHeight : 1.25 - qeqehaxConfig.heightLine));
  			}
  			let maxHeight = shouldUseSneakHeight ? 0.875 : 1.25;
  			let pos2 = key2pos(entity.position);
  			if (pos.y > pos2.y + maxHeight) {
  				pos.y = pos2.y + maxHeight;
  			}
- 			if (espConfig.showLine === 2 || (espConfig.showLine === 1 && (entity.ennemy || entity.friend))) {
- 				if (espConfig.rainbow) {
+ 			if (qeqehaxConfig.showLine === 2 || (qeqehaxConfig.showLine === 1 && (entity.ennemy || entity.friend))) {
+ 				if (qeqehaxConfig.rainbow) {
  					color.setHSL(time % 2000 / 2000, 1, 0.5);
  				} else if (entity.friend) {
  					color.set(colors.friend);
- 				} else if (espConfig.distanceTracers) {
- 					color.lerpColors(colors.ennemy, colors.player, pos.distanceTo(selfPos) / espConfig.ennemyDistance);
+ 				} else if (qeqehaxConfig.distanceTracers) {
+ 					color.lerpColors(colors.ennemy, colors.player, pos.distanceTo(selfPos) / qeqehaxConfig.ennemyDistance);
  				} else if (entity.ennemy) {
  					color.set(colors.ennemy);
  				} else {
@@ -2963,13 +2962,13 @@ input[type="range"]:hover::-moz-range-thumb {
  				colorArray.push(color.r, color.g, color.b, color.a);
  				colorArray.push(color.r, color.g, color.b, color.a);
  			}
- 			if (shouldAimbot && (entity.ennemy || espConfig.allEnnemies) && !aimbotTarget.target && (!isInSpawn(pos) || !espConfig.spawnIgnore) && targetCheckIndex == 0) {
+ 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && !aimbotTarget.target && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore) && targetCheckIndex == 0) {
  				if (entity.friend) {
  					return;
  				}
  				let distance = pos.distanceTo(selfPos);
  				let target = pos.clone();
- 				let off = espConfig.gunDelay == 2 ? espConfig.multiPointOffsetForSniper : espConfig.multiPointOffset;
+ 				let off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
  				const targets = [
  					new THREE.Vector3(target.x + off, target.y, target.z + off),
  					new THREE.Vector3(target.x + off, target.y, target.z - off),
@@ -2982,12 +2981,12 @@ input[type="range"]:hover::-moz-range-thumb {
  				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
  				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  				const angleDifference = cameraVector.angleTo(targetVector);
- 				if ((angleDifference < espConfig.maxAngleInRadians && angleDifference < aimbotTarget.angleDifference) || !espConfig.aimRadius) {
+ 				if ((angleDifference < qeqehaxConfig.maxAngleInRadians && angleDifference < aimbotTarget.angleDifference) || !qeqehaxConfig.aimRadius) {
  					const rayDir = new THREE.Vector3();
  					rayDir.subVectors(target, selfPos).normalize();
  					raycaster.set(selfPos, rayDir);
  					let behindBlock = false;
- 					if (espConfig.aimbotIgnoreWall) {
+ 					if (qeqehaxConfig.aimbotIgnoreWall) {
  						aimbotTarget.angleDifference = angleDifference;
  						aimbotTarget.target = target;
  					} else {
@@ -3004,19 +3003,19 @@ input[type="range"]:hover::-moz-range-thumb {
  									behindBlock = true;
  									totalHits += hits.length;
  									if (exit) wallDepth = exit.distance - entry.distance;
- 									if (!espConfig.multiPoint || totalHits > 2) break;
+ 									if (!qeqehaxConfig.multiPoint || totalHits > 2) break;
  								}
  							}
  						}
  						// Water produces only 1 hit (entry face, no exit) vs solid blocks which produce 2+
- 						if (espConfig.waterFix && totalHits == 1) behindBlock = false;
+ 						if (qeqehaxConfig.waterFix && totalHits == 1) behindBlock = false;
 
  						// Multipoint: try offset points around the target to find a clear line of sight
  						for (let t of targets) {
  							distance = t.distanceTo(selfPos);
  							if (aimbotTarget.target) break;
  							if (!behindBlock) break;
- 							if (!espConfig.multiPoint) break;
+ 							if (!qeqehaxConfig.multiPoint) break;
  							const isLowestAngle = angleDifference <= lowestAngle + 0.01;
  							if ((totalHits > 2 + (totalHits % 2) || wallDepth > 0.45) && !isLowestAngle && entity.enemyIndex !== indexToCheck) break;
  							rayDir.subVectors(t, selfPos).normalize();
@@ -3035,7 +3034,7 @@ input[type="range"]:hover::-moz-range-thumb {
  									}
  								}
  							}
- 							if (espConfig.waterFix && offsetHits == 1) behindBlock = false;
+ 							if (qeqehaxConfig.waterFix && offsetHits == 1) behindBlock = false;
  							if (!behindBlock) target = t.clone();
  						}
 
@@ -3053,7 +3052,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			}
  			entity.lastPosition = entity.myObject3D.position.clone();
- 		} else if ((entity.isItem || entity.isBlock) && espConfig.showItems != 0 && itemLimit > 0) {
+ 		} else if ((entity.isItem || entity.isBlock) && qeqehaxConfig.showItems != 0 && itemLimit > 0) {
  			itemLimit--;
  			entity.myObject3D.visible = true;
  			entity.myObject3D.itemBox.visible = true;
@@ -3064,7 +3063,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	indexToCheck %= aliveEnemyCount;
  	targetCheckIndex++;
  	targetCheckIndex %= targetCheckInterval;
- 	if (espConfig.spinbot && !keyDown('w') && !keyDown('a') && !keyDown('s') && !keyDown('d') && !shootKey && !keyDown('c') && !keyDown(' ')) {
+ 	if (qeqehaxConfig.spinbot && !keyDown('w') && !keyDown('a') && !keyDown('s') && !keyDown('d') && !shootKey && !keyDown('c') && !keyDown(' ')) {
  		let tempRot = {
  			x: Math.random() * 10000 - 5000,
  			y: -1e9, //worldCamera.position.YbY,
@@ -3076,11 +3075,11 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	// Always update realRot with the current camera rotation (recoil included)
 
- 	const aimbotActive = espConfig.aimbot && shouldAimbot && aimbotTarget.target;
+ 	const aimbotActive = qeqehaxConfig.aimbot && shouldAimbot && aimbotTarget.target;
  	let realRot = xyz2YawPitch(worldCamera);
 
  	if (aimbotActive) {
- 		const randomOffset = 5e-5;
+ 		const randomOffset = 0;
  		aimbotTarget.target.x += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.y += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.z += Math.random() * (randomOffset * 2) - randomOffset;
@@ -3107,8 +3106,8 @@ input[type="range"]:hover::-moz-range-thumb {
  			currentRot.pitch = angleDiff(targetDir.pitch, realRot.pitch);
  		} else {
  			// Smoothly approach target
- 			const aimLerpYaw = espConfig.aimPowerX;
- 			const aimLerpPitch = espConfig.aimPowerY;
+ 			const aimLerpYaw = qeqehaxConfig.aimPowerX;
+ 			const aimLerpPitch = qeqehaxConfig.aimPowerY;
  			currentRot.yaw += deltaYaw * aimLerpYaw;
  			currentRot.pitch += deltaPitch * aimLerpPitch;
  		}
@@ -3124,15 +3123,15 @@ input[type="range"]:hover::-moz-range-thumb {
  			pitch: finalPitch
  		});
 
- 		if (espConfig.aimDelay === 0) {
+ 		if (qeqehaxConfig.aimDelay === 0) {
  			worldCamera.rotation.set(tempCam.x, tempCam.y, tempCam.z);
  		} else {
  			setTimeout(() => {
  				worldCamera.rotation.set(tempCam.x, tempCam.y, tempCam.z);
- 			}, espConfig.aimDelay);
+ 			}, qeqehaxConfig.aimDelay);
  		}
 
- 		if (espConfig.silentAim) {
+ 		if (qeqehaxConfig.silentAim) {
  			worldCamera.updateMatrixWorld(true);
  			isSilentSnapped = true;
  		} else {
@@ -3156,14 +3155,17 @@ input[type="range"]:hover::-moz-range-thumb {
  		wasAimbotActive = false;
  	}
 
- 	const shouldTrigger = (espConfig.triggerBot === 3 || (espConfig.triggerBot === 1 && aimKey) || (espConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-4) || !(espConfig.gunDelay === 2));
+ 	const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 2));
  	let targetDistance = -1;
  	if (shouldTrigger) {
+    const tempCam = camera.rotation.clone();
+    camera.rotation.copy(worldCamera.rotation);
  		raycaster.set(selfPos, camera.getWorldDirection(new THREE.Vector3()));
+    camera.rotation.copy(tempCam);
  		let hasHit = false;
  		for (const entity of entities) {
  			if (!entity.myObject3D.visible) continue;
- 			if (entity.isPlayer && (entity.ennemy || espConfig.allEnnemies)) {
+ 			if (entity.isPlayer && (entity.ennemy || qeqehaxConfig.allEnnemies)) {
  				const triggerMesh = entity.myObject3D.triggerMesh;
  				const basePos = key2pos(entity.position);
  				const halfHeight = triggerMesh.scale.y / 2;
@@ -3205,7 +3207,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		setFiring(false, targetDistance);
  	}
  	// Ghost tracer line from freecam to real position
- 	if (espConfig.freecam && espConfig.ghostTracers) {
+ 	if (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) {
  		linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
  		linePositions.push(savedGhostPos.x, savedGhostPos.y - 0.7, savedGhostPos.z);
  		colorArray.push(1, 1, 0, 0.8);
@@ -3213,12 +3215,12 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	line.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colorArray, 4));
  	line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
- 	line.visible = espConfig.showLine || (espConfig.freecam && espConfig.ghostTracers);
+ 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers);
 
  	renderer.render(scene, camera);
 
  	// Minimap
- 	const scale = espConfig.mapZoom / 3;
+ 	const scale = qeqehaxConfig.mapZoom / 3;
  	entities.forEach(entity => {
  		if (entity.isPlayer) {
  			entity.myObject3D.playerMesh.visible = false;
@@ -3232,13 +3234,13 @@ input[type="range"]:hover::-moz-range-thumb {
  	if (worldCamera) {
  		line.visible = false;
  		crosshair.visible = false;
- 		minimapCamera.left = -espConfig.mapZoom;
- 		minimapCamera.right = espConfig.mapZoom;
- 		minimapCamera.top = espConfig.mapZoom;
- 		minimapCamera.bottom = -espConfig.mapZoom;
+ 		minimapCamera.left = -qeqehaxConfig.mapZoom;
+ 		minimapCamera.right = qeqehaxConfig.mapZoom;
+ 		minimapCamera.top = qeqehaxConfig.mapZoom;
+ 		minimapCamera.bottom = -qeqehaxConfig.mapZoom;
  		minimapCamera.position.copy(camera.position);
  		minimapCamera.position.y += 50;
- 		minimapCamera.position.z += espConfig.mapOffsetZ;
+ 		minimapCamera.position.z += qeqehaxConfig.mapOffsetZ;
  		minimapCamera.rotation.y = camera.rotation.y;
  		minimapCamera.updateProjectionMatrix();
 
@@ -3279,7 +3281,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	playerCountElement.innerHTML = 'Player count: ' + playerCount;
  	playerCountElement.style.color = color2;
- 	playerCountElement.style.display = espConfig.playerCount ? 'block' : 'none';
+ 	playerCountElement.style.display = qeqehaxConfig.playerCount ? 'block' : 'none';
 
  	const childrenToRemove = [];
  	scene.children.forEach(child => {
@@ -3292,9 +3294,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  	});
  	childrenToRemove.forEach(child => scene.remove(child));
- 	if (espConfig.freecam || espConfig.thirdPerson == 1) {
+ 	if (qeqehaxConfig.freecam || qeqehaxConfig.thirdPerson == 1) {
  		cube.visible = true;
- 		worldCamera.position.copy(pos2key(worldCamera.position, espConfig.freecam ? freecamPos : tppPos));
+ 		worldCamera.position.copy(pos2key(worldCamera.position, qeqehaxConfig.freecam ? freecamPos : tppPos));
  	} else {
  		cube.visible = false;
  	}
@@ -3307,7 +3309,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  // Anti-AFK
  setInterval(() => {
- 	if (espConfig.antiAFK) {
+ 	if (qeqehaxConfig.antiAFK) {
  		document.dispatchEvent(new KeyboardEvent('keydown', {
  			keyCode: 87
  		}));
@@ -3330,7 +3332,7 @@ input[type="range"]:hover::-moz-range-thumb {
  // Wait for load
  window.addEventListener('load', () => {
  	console.log('Loaded');
- 	if (espConfig.autoClaimAds) {
+ 	if (qeqehaxConfig.autoClaimAds) {
  		setTimeout(() => {
  			claimAds();
  		}, 500);
