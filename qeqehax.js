@@ -1101,6 +1101,7 @@
  });
 
  // Make panels draggable
+ let panelZIndex = 1;
  function makeDraggable(element) {
  	let isDragging = false;
  	let startX, startY;
@@ -1109,6 +1110,7 @@
  			isDragging = true;
  			startX = e.clientX - element.offsetLeft;
  			startY = e.clientY - element.offsetTop;
+ 			element.style.zIndex = ++panelZIndex;
  		}
  	});
  	document.addEventListener('mousemove', (e) => {
