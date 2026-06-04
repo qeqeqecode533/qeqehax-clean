@@ -1512,6 +1512,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let matrixWorldKey = null;
  let matrixElKey = null;
  let viewModel = null;
+ let realMatrixElements = null;
 
  // Three.js setup
  const scene = new THREE.Scene();
@@ -1609,6 +1610,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			});
 
  			const realElements = object[matrixWorldKey][matrixElKey];
+ 			realMatrixElements = realElements;
  			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
  				get: function(target, prop) {
  					if (qeqehaxConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
@@ -1909,6 +1911,11 @@ input[type="range"]:hover::-moz-range-thumb {
  let savedGhostRot = 0;
  const fcCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
  fcCamera.rotation.order = 'YXZ';
+
+ // clientCamera: what the game renders (fcCamera in freecam, worldCamera otherwise)
+ // worldCamera: the real camera rotation/position the server sees
+ const clientCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+ clientCamera.rotation.order = 'YXZ';
 
  // Ghost group for freecam original position
  const ghostGroup = new THREE.Group();
@@ -2341,7 +2348,14 @@ input[type="range"]:hover::-moz-range-thumb {
  			fcYaw = savedGhostRot;
  			fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
  			ghostGroup.visible = false;
+ 			clientCamera.position.copy(savedGhostPos);
+ 			clientCamera.quaternion.setFromRotationMatrix(camMat);
  		} else {
+ 			if (realMatrixElements) {
+ 				const realMat = new THREE.Matrix4().fromArray(Array.from({length: 16}, (_, i) => realMatrixElements[i]));
+ 				savedGhostPos.setFromMatrixPosition(realMat);
+ 				savedGhostRot = new THREE.Euler().setFromRotationMatrix(realMat, 'YXZ').y;
+ 			}
  			let direction = new THREE.Vector3();
  			if (fcKeys.w) direction.z -= 1;
  			if (fcKeys.s) direction.z += 1;
@@ -2354,6 +2368,8 @@ input[type="range"]:hover::-moz-range-thumb {
  			if (fcKeys.space) fcCamera.position.y += qeqehaxConfig.freecamSpeed;
  			if (fcKeys.shift) fcCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			fcCamera.updateMatrixWorld();
+ 			clientCamera.position.copy(fcCamera.position);
+ 			clientCamera.quaternion.copy(fcCamera.quaternion);
  			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
@@ -2364,6 +2380,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
  		}
  	}
+ 	clientCamera.updateMatrixWorld(true);
 
  	camera.updateMatrixWorld(true);
  	freecamPos = qeqehaxConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
@@ -2658,7 +2675,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.index = entityIndex;
  			entityIndex++;
  			playerCount++;
- 			if (entity.isEnnemy || qeqehaxConfig.allEnnemies) {
+ 			if (entity.ennemy || qeqehaxConfig.allEnnemies) {
  				entity.enemyIndex = enemyIndex;
  				enemyIndex++;
  			} else {
@@ -2666,11 +2683,11 @@ input[type="range"]:hover::-moz-range-thumb {
  			}
  			entity.myObject3D.playerMiniMap.visible = false;
  			if (entity.visible) alivePlayerCount++;
- 			if (entity.visible && entity.isEnnemy) aliveEnemyCount++;
+ 			if (entity.visible && entity.ennemy) aliveEnemyCount++;
  			const dummy = new THREE.PerspectiveCamera();
- 			setTransform(dummy, worldCamera, false);
+ 			dummy.position.copy(clientCamera.position);
  			dummy.lookAt(new THREE.Vector3(...entity.myObject3D.position.clone()));
- 			const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+ 			const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(clientCamera.quaternion);
  			const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  			let angleDifference = cameraVector.angleTo(targetVector);
  			lowestAngle = Math.min(lowestAngle, angleDifference);
@@ -2976,10 +2993,9 @@ input[type="range"]:hover::-moz-range-thumb {
  					new THREE.Vector3(target.x - off, target.y, target.z - off),
  				];
  				const dummy = new THREE.PerspectiveCamera();
- 				setTransform(dummy, worldCamera, false);
-        dummy.position.copy(selfPos);
+ 				dummy.position.copy(clientCamera.position);
  				dummy.lookAt(target);
- 				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+ 				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(clientCamera.quaternion);
  				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  				const angleDifference = cameraVector.angleTo(targetVector);
  				if ((angleDifference < qeqehaxConfig.maxAngleInRadians && angleDifference < aimbotTarget.angleDifference) || !qeqehaxConfig.aimRadius) {
@@ -3070,7 +3086,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			y: -1e9, //worldCamera.position.YbY,
  			z: Math.random() * 10000 - 5000,
  		}
- 		setTransform(dummyLookAt, worldCamera, false);
+ 		dummyLookAt.position.copy(selfPos);
  		dummyLookAt.lookAt(tempRot.x, tempRot.y, tempRot.z);
  		worldCamera.rotation.set(dummyLookAt.rotation.x, dummyLookAt.rotation.y, dummyLookAt.rotation.z);
  	}
@@ -3084,9 +3100,8 @@ input[type="range"]:hover::-moz-range-thumb {
  		aimbotTarget.target.x += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.y += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.z += Math.random() * (randomOffset * 2) - randomOffset;
- 		// Calculate target look direction
- 		setTransform(dummyLookAt, worldCamera, false);
- 		dummyLookAt.position = key2pos(selfPos);
+ 		// Calculate target look direction from real position
+ 		dummyLookAt.position.copy(selfPos);
  		dummyLookAt.lookAt(aimbotTarget.target);
  		const targetDir = xyz2YawPitch(dummyLookAt);
 
