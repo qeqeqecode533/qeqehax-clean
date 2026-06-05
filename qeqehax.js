@@ -195,6 +195,7 @@
  	raycastInterval: 1,
  	quantizedAim: false,
  	standUpDelay: 0,
+  autoGunMode: 0,
  	enemyColor: '#ff0000',
  	teamColor: '#00ff00',
  	friendColor: '#0000ff',
@@ -331,6 +332,11 @@
  				Crouch: 2,
  				Both: 3,
  			}
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Auto Gun Mode',
+ 			key: 'autoGunMode'
  		},
  		{
  			type: 'checkbox',
@@ -2306,6 +2312,58 @@ input[type="range"]:hover::-moz-range-thumb {
  		hotbar: document.querySelectorAll('.sc-fpyFWH.hRjrYH'),
  		chat: document.querySelector('.sc-dpAhYB.ipDvnq'),
  	};
+ 	if (elements.hotbar && elements.hotbar.length > 0) {
+    const hold = "sc-faIbUi";
+    let n = -1;
+    for (let i = 0; i < elements.hotbar.length; i++) {
+      if (elements.hotbar[i].classList.contains(hold)) {
+        n = i;
+        break;
+      }
+    }
+    if (n != -1) {
+      const doc = new DOMParser().parseFromString(elements.hotbar[n].innerHTML, "text/html");
+      const img = doc.querySelector("img");
+      if (img && qeqehaxConfig.autoGunMode) {
+        const src = img.getAttribute("src").slice(0, 128);
+        console.log(src);
+        const CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
+        const TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
+        const SAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CZQcR5nm/0dm1tWnZCGDD4FtWZZ1uKWWhG65JcvyheUn4M";
+        const EAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcW3Ab13n+D+4ACZLiTSRFSrJMSzQlRZeoseLI9sJVWmfG7U";
+        const BS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXQUx5mu6u65pREzujD3tYhwg0XABnQAawOxk8cm68RenE";
+        const LSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CXQcx3lmVZ9zAiAB87TkSKuVLB4iCVLiBVEASdF0aEuWHG";
+        const CSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9B5hdVbX/WvuUW6eXTPqkkgTSJpUkQIJIF3kPVFTsn4oNUR";
+        const LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
+        const HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgcxZWu6um5dY0k27Is25IlW7bxIcsyBmxAYAIOOMbG/p";
+        const SP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aexce3Qc1Xm/d2Z3tS+tZEmWLFngYDsx8QmEYHpiHAMysQ0JBg";
+        const MP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydCXhURbbHq5MAgSCEHSKLgCObCLIKKBIF3lMf+8gM8/gUZZ";
+        switch (src) {
+          case CAR:
+            qeqehaxConfig.gunDelay = 1;
+            break;
+          case TAR:
+            qeqehaxConfig.gunDelay = 1;
+            break;
+          case SAR:
+            qeqehaxConfig.gunDelay = 4;
+            break;
+          case EAR:
+            qeqehaxConfig.gunDelay = 3;
+            break;
+          case LSR:
+            qeqehaxConfig.gunDelay = 2;
+            break;
+          case HSR:
+            qeqehaxConfig.gunDelay = 2;
+            break;
+          default:
+            qeqehaxConfig.gunDelay = 0;
+            break;
+        }
+      }
+    }
+ 	}
 
  	const cam1 = xyz2YawPitch(worldCamera);
  	const selfPos = key2pos(worldCamera.position);
@@ -2893,13 +2951,17 @@ input[type="range"]:hover::-moz-range-thumb {
  				if (entity.playerName == specTarg) spectating = true;
  				freecamPos = key2pos(entity.position);
  				freecamPos.y += isSneak ? 0.775 : 1.15;
- 				let freecamRot = skinnedMesh.skeleton.bones[5];
+        let freecamRot = skinnedMesh.skeleton.bones[5];
+
  				freecamRot = xyz2YawPitch(freecamRot);
- 				if (freecamRot.pitch > 89) freecamRot.pitch = 89;
- 				else if (freecamRot.pitch < -89) freecamRot.pitch = -89;
- 				freecamRot = yawPitch2XYZ(freecamRot);
+ 				if (freecamRot.pitch > 89.999) freecamRot.pitch = 89;
+ 				else if (freecamRot.pitch < -89.999) freecamRot.pitch = -89;
+ 				// freecamRot = yawPitch2XYZ(freecamRot);
+
  				if (!qeqehaxConfig.freelook) {
- 					worldCamera.rotation.set(freecamRot.x, freecamRot.y, freecamRot.z);
+          const v = ({yaw, pitch}) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+          const vec = v(freecamRot).add(clientCamera.position);
+          clientCamera.lookAt(vec.x, vec.y, vec.z);
  					camera.position = key2pos(worldCamera.position);
  					let forward = isSneak ? -0.25 : -0.15;
  					let temp = camera.localToWorld(new THREE.Vector3(0, 0, forward));
@@ -2907,6 +2969,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					freecamPos.y += temp.y - camera.position.y;
  					freecamPos.z += temp.z - camera.position.z;
  				}
+        clientCamera.position.copy(freecamPos);
  			}
 
  			entity.myObject3D.playerMesh.rotation.y = -entity[childrenKey][1].rotation._y;
