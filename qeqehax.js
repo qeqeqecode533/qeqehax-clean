@@ -1599,12 +1599,6 @@ input[type="range"]:hover::-moz-range-thumb {
  						isSilentSnapped = false;
  					}
 
- 					if (viewModel && viewModel[childrenKey] && viewModel[childrenKey][4]) {
- 						if (qeqehaxConfig.freecam || qeqehaxConfig.hideViewModel) {
- 							viewModel[childrenKey][4].scale.set(0, 0, 0);
- 						}
- 					}
-
  					camera.near = worldCamera.near;
  					camera.far = worldCamera.far;
  					camera.aspect = window.innerWidth / window.innerHeight;
@@ -2307,7 +2301,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	let shootKey = keyDown('f');
 
  	if (viewModel[childrenKey][4]) {
- 		if (qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) {
+ 		if (qeqehaxConfig.freecam || qeqehaxConfig.hideViewModel) {
  			viewModel[childrenKey][4].scale.set(0, 0, 0);
  		} else {
  			viewModel[childrenKey][4].scale.set(1, 1, 1);
