@@ -1599,6 +1599,12 @@ input[type="range"]:hover::-moz-range-thumb {
  						isSilentSnapped = false;
  					}
 
+ 					if (viewModel && viewModel[childrenKey] && viewModel[childrenKey][4]) {
+ 						if (qeqehaxConfig.freecam || qeqehaxConfig.hideViewModel) {
+ 							viewModel[childrenKey][4].scale.set(0, 0, 0);
+ 						}
+ 					}
+
  					camera.near = worldCamera.near;
  					camera.far = worldCamera.far;
  					camera.aspect = window.innerWidth / window.innerHeight;
