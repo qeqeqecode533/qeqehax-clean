@@ -1518,6 +1518,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let matrixWorldKey = null;
  let matrixElKey = null;
  let viewModel = null;
+ let viewModelChildProxied = false;
  let realMatrixElements = null;
 
  // Three.js setup
@@ -2301,10 +2302,25 @@ input[type="range"]:hover::-moz-range-thumb {
  	let shootKey = keyDown('f');
 
  	if (viewModel[childrenKey][4]) {
- 		if (qeqehaxConfig.freecam || qeqehaxConfig.hideViewModel) {
- 			viewModel[childrenKey][4].scale.set(0, 0, 0);
- 		} else {
- 			viewModel[childrenKey][4].scale.set(1, 1, 1);
+ 		const vmChild = viewModel[childrenKey][4];
+ 		if (!viewModelChildProxied && matrixWorldKey && matrixElKey && vmChild[matrixWorldKey]) {
+ 			const vmRealElements = vmChild[matrixWorldKey][matrixElKey];
+ 			vmChild[matrixWorldKey][matrixElKey] = new Proxy(vmRealElements, {
+ 				get: function(target, prop) {
+ 					if ((qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 						return 0;
+ 					}
+ 					return target[prop];
+ 				}
+ 			});
+ 			viewModelChildProxied = true;
+ 		}
+ 		if (!viewModelChildProxied) {
+ 			if (qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) {
+ 				vmChild.scale.set(0, 0, 0);
+ 			} else {
+ 				vmChild.scale.set(1, 1, 1);
+ 			}
  		}
  	}
  	let fov = qeqehaxConfig.customFov;
