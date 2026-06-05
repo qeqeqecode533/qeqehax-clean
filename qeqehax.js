@@ -1500,7 +1500,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	fcYaw -= e.movementX * 0.002;
  	fcPitch -= e.movementY * 0.002;
  	fcPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fcPitch));
- 	fcCamera.quaternion.setFromEuler(new THREE.Euler(fcPitch, fcYaw, 0, 'YXZ'));
+ 	clientCamera.quaternion.setFromEuler(new THREE.Euler(fcPitch, fcYaw, 0, 'YXZ'));
  	e.stopImmediatePropagation();
  }, true);
 
@@ -1596,13 +1596,9 @@ input[type="range"]:hover::-moz-range-thumb {
  					camera.fov = worldCamera.fov;
  					camera.updateProjectionMatrix();
 
- 					if (!qeqehaxConfig.freecam) {
- 						setTransform(camera, worldCamera, false);
- 					} else {
- 						camera.position.copy(fcCamera.position);
- 						camera.quaternion.copy(fcCamera.quaternion);
- 						camera.updateMatrixWorld(true);
- 					}
+ 					camera.position.copy(clientCamera.position);
+ 					camera.quaternion.copy(clientCamera.quaternion);
+ 					camera.updateMatrixWorld(true);
  					camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
  					window.worldCamera = object;
  					return Reflect.get(...arguments);
@@ -1613,9 +1609,9 @@ input[type="range"]:hover::-moz-range-thumb {
  			realMatrixElements = realElements;
  			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
  				get: function(target, prop) {
- 					if (qeqehaxConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 					if (qeqehaxConfig.freecam && !isSilentSnapped && typeof prop !== 'symbol' && !isNaN(prop)) {
  						const idx = Number(prop);
- 						if (idx >= 0 && idx < 16) return fcCamera.matrixWorld.elements[idx];
+ 						if (idx >= 0 && idx < 16) return clientCamera.matrixWorld.elements[idx];
  					}
  					return target[prop];
  				}
@@ -1909,10 +1905,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let fcYaw = 0, fcPitch = 0;
  const savedGhostPos = new THREE.Vector3();
  let savedGhostRot = 0;
- const fcCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
- fcCamera.rotation.order = 'YXZ';
-
- // clientCamera: what the game renders (fcCamera in freecam, worldCamera otherwise)
+ // clientCamera: the single desync camera — what the game renders
  // worldCamera: the real camera rotation/position the server sees
  const clientCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
  clientCamera.rotation.order = 'YXZ';
@@ -2343,13 +2336,11 @@ input[type="range"]:hover::-moz-range-thumb {
  			const camMat = new THREE.Matrix4().fromArray(rawMatrix);
  			savedGhostPos.setFromMatrixPosition(camMat);
  			savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
- 			fcCamera.position.copy(savedGhostPos);
- 			fcCamera.quaternion.setFromRotationMatrix(camMat);
+ 			clientCamera.position.copy(savedGhostPos);
+ 			clientCamera.quaternion.setFromRotationMatrix(camMat);
  			fcYaw = savedGhostRot;
  			fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
  			ghostGroup.visible = false;
- 			clientCamera.position.copy(savedGhostPos);
- 			clientCamera.quaternion.setFromRotationMatrix(camMat);
  		} else {
  			if (realMatrixElements) {
  				const realMat = new THREE.Matrix4().fromArray(Array.from({length: 16}, (_, i) => realMatrixElements[i]));
@@ -2364,12 +2355,9 @@ input[type="range"]:hover::-moz-range-thumb {
  			direction.normalize();
  			direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
  			direction.multiplyScalar(qeqehaxConfig.freecamSpeed);
- 			fcCamera.position.add(direction);
- 			if (fcKeys.space) fcCamera.position.y += qeqehaxConfig.freecamSpeed;
- 			if (fcKeys.shift) fcCamera.position.y -= qeqehaxConfig.freecamSpeed;
- 			fcCamera.updateMatrixWorld();
- 			clientCamera.position.copy(fcCamera.position);
- 			clientCamera.quaternion.copy(fcCamera.quaternion);
+ 			clientCamera.position.add(direction);
+ 			if (fcKeys.space) clientCamera.position.y += qeqehaxConfig.freecamSpeed;
+ 			if (fcKeys.shift) clientCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
@@ -2383,7 +2371,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	clientCamera.updateMatrixWorld(true);
 
  	camera.updateMatrixWorld(true);
- 	freecamPos = qeqehaxConfig.freecam ? fcCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
+ 	freecamPos = qeqehaxConfig.freecam ? clientCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
  	let temp1 = camera.position.clone();
  	camera.position.copy(key2pos(worldCamera.position));
  	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
