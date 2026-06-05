@@ -2309,6 +2309,8 @@ input[type="range"]:hover::-moz-range-thumb {
 
  	const cam1 = xyz2YawPitch(worldCamera);
  	const selfPos = key2pos(worldCamera.position);
+  const selfRot = worldCamera.rotation.clone();
+  console.log(selfRot);
  	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
  	if (qeqehaxConfig.hackList) {
@@ -2360,8 +2362,23 @@ input[type="range"]:hover::-moz-range-thumb {
  			if (fcKeys.shift) clientCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
+        savedGhostPos.set(...selfPos);
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
- 				ghostGroup.rotation.set(0, savedGhostRot, 0);
+        const sx = Math.sin(selfRot._x);
+        const cx = Math.cos(selfRot._x);
+
+        const sy = Math.sin(selfRot._y);
+        const cy = Math.cos(selfRot._y);
+
+        const sz = Math.sin(selfRot._z);
+        const cz = Math.cos(selfRot._z);
+
+        // Forward direction (0, 0, -1) rotated by XYZ Euler
+        const fx = -(sy * cx * cz + sx * sz);
+        const fz = -(cy * cx);
+
+        const yaw = Math.atan2(fx, -fz);
+ 				ghostGroup.rotation.set(0, -yaw, 0);
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
