@@ -1609,7 +1609,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			realMatrixElements = realElements;
  			object[matrixWorldKey][matrixElKey] = new Proxy(realElements, {
  				get: function(target, prop) {
- 					if (qeqehaxConfig.freecam && !isSilentSnapped && typeof prop !== 'symbol' && !isNaN(prop)) {
+ 					if (qeqehaxConfig.freecam && typeof prop !== 'symbol' && !isNaN(prop)) {
  						const idx = Number(prop);
  						if (idx >= 0 && idx < 16) return clientCamera.matrixWorld.elements[idx];
  					}
