@@ -2281,6 +2281,7 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function animate(time) {
+  qeqehaxConfig.hideViewModel = !qeqehaxConfig.hideViewModel; // For testing
  	const targetCheckInterval = qeqehaxConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
  	fpsCounter.frameCount++;
