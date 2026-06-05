@@ -201,8 +201,81 @@
  	friendColor: '#0000ff',
  	blockColor: '#bf00ff',
  	itemColor: '#ff7f00',
- 	guiColor: '#000040'
+ 	guiColor: '#000040',
+ 	weaponEsp: false,
+ 	nameScaling: true
  };
+
+ window.globalItemDict = {
+ 	"6876": { name: "ELITE ASSAULT RIFLE", useLightColor: true, str: "#ffaa00" },
+ 	"1047": { name: "MAX SHIELD POTION", str: "#CC0099" },
+ 	"1320_#ffd375": { name: "ASSAULT RIFLE AMMO", str: "#FFFF66" },
+ 	"898_#ef130f": { name: "RED APPLE", str: "#FF0000" },
+ 	"3577": { name: "AK RIFLE", useLightColor: true, str: "#ff0000" },
+ 	"5528": { name: "HEAVY SNIPER RIFLE", useLightColor: true, str: "#ffaa00" },
+ 	"2481": { name: "SURGE ASSAULT RIFLE", useLightColor: true, str: "#00ffff" },
+ 	"220": { name: "SHOVEL", useLightColor: true, str: "#95a5a6" },
+ 	"3609": { name: "REVOLVER", useLightColor: true, str: "#00ff00" },
+ 	"832": { name: "SNIPER AMMO", str: "#F88456" },
+ 	"898_#ef6100": { name: "GOLDEN APPLE", str: "#FFAE0D" },
+ 	"24": { name: "BLOCK", str: "#1874FC" },
+ 	"1765": { name: "STRIKE PISTOL", useLightColor: true, str: "#ffffff" },
+ 	"601": { name: "MINI SHIELD POTION", str: "#FF9900" },
+ 	"5119": { name: "SHOTGUN", useLightColor: true, str: "#ff00ff" },
+ 	"276": { name: "MEDICAL KIT", str: "#CC0099" },
+ 	"624": { name: "HEALTH PILL", str: "#FF0000" },
+ 	"1320_#a9361b": { name: "SMG AMMO", str: "#C5C5C5" },
+ 	"1440": { name: "PISTOL AMMO", str: "#FFFF66" },
+ 	"4035": { name: "COMPACT SMG", useLightColor: true, str: "#ffffff" },
+ 	"4395": { name: "LIGHT SNIPER RIFLE", useLightColor: true, str: "#ffffff" },
+ 	"432": { name: "SHOTGUN AMMO", str: "#CC0000" },
+ 	"4460": { name: "LIGHT SMG", useLightColor: true, str: "#ffffff" },
+ 	"3685": { name: "TACTICAL ASSAULT RIFLE", useLightColor: true, str: "#ffffff" },
+ 	"447": { name: "PREMIUM SHIELD POTION", str: "#3366FF" },
+ 	"72": { name: "IRON", str: "#FFFFFF" },
+ 	"88": { name: "EMERALD", str: "#00FF00" },
+ 	"54": { name: "SULFUR", str: "#CC6600" }
+ };
+
+ const customHeldDict = {
+ 	"4185": "MAX SHIELD POTION", "3414": "MEDICAL KIT", "7533": "LIGHT SNIPER RIFLE ❗",
+ 	"4036": "APPLE", "7598": "LIGHT SMG ❗", "3762": "HEALTH PILL",
+ 	"5619": "SURGE ASSAULT RIFLE ❗❗", "3210": "IRON", "7173": "COMPACT SMG ❗",
+ 	"3162": "BLOCK", "3226": "EMERALD", "6823": "TACTICAL ASSAULT RIFLE ❗",
+ 	"3358": "SHOVEL", "6451": "ELITE ASSAULT RIFLE ❗", "3739": "MINI SHIELD POTION",
+ 	"4903": "STRIKE PISTOL ❗", "3585": "PREMIUM SHIELD POTION", "8257": "SHOTGUN ❗",
+ 	"3192": "SULFUR", "6715": "AK RIFLE ❗", "6747": "REVOLVER ❗"
+ };
+
+ const aimbotPriority1 = [7533, 5619, 6823, 6451, 8257, 6715];
+ const aimbotPriority2 = [7598, 7173, 4903, 6747, 8666];
+ const unarmedSizes = [3138, 3600, 3362, 2728, 0];
+
+ function resolveWeaponName(totalHeldSize) {
+ 	if (unarmedSizes.includes(totalHeldSize)) return "UNARMED";
+ 	const sizeStr = totalHeldSize.toString();
+ 	if (customHeldDict[sizeStr]) return customHeldDict[sizeStr];
+ 	if (customHeldDict[(totalHeldSize - 462).toString()]) return customHeldDict[(totalHeldSize - 462).toString()];
+ 	if (customHeldDict[(totalHeldSize - 224).toString()]) return customHeldDict[(totalHeldSize - 224).toString()];
+ 	for (let b of unarmedSizes) {
+ 		let pure = totalHeldSize - b;
+ 		if (window.globalItemDict[pure.toString()]) {
+ 			let name = window.globalItemDict[pure.toString()].name;
+ 			if (/RIFLE|GUN|PISTOL|SMG|SNIPER|REVOLVER/.test(name)) name += " ❗";
+ 			return name;
+ 		}
+ 	}
+ 	return `Unknown [${totalHeldSize}]`;
+ }
+
+ function getWeaponPriority(totalHeldSize) {
+ 	const checkSizes = [totalHeldSize, totalHeldSize - 462, totalHeldSize - 224];
+ 	for (let s of checkSizes) {
+ 		if (aimbotPriority1.includes(s)) return 3;
+ 		if (aimbotPriority2.includes(s)) return 2;
+ 	}
+ 	return 1;
+ }
 
  // Categories and their controls
  const categories = {
@@ -560,6 +633,16 @@
  			type: 'checkbox',
  			label: 'Show Name Tags',
  			key: 'showNameTags'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Weapon ESP',
+ 			key: 'weaponEsp'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Name Scaling',
+ 			key: 'nameScaling'
  		},
  		{
  			type: 'checkbox',
@@ -2061,6 +2144,29 @@ input[type="range"]:hover::-moz-range-thumb {
  	return sprite;
  }
 
+ function makeTextSprite(message, colorStr) {
+ 	const canvas = document.createElement('canvas');
+ 	const context = canvas.getContext('2d');
+ 	const fontsize = 120;
+ 	context.font = "Bold " + fontsize + "px Arial";
+ 	const metrics = context.measureText(message);
+ 	canvas.width = metrics.width + 60;
+ 	canvas.height = fontsize * 1.5;
+ 	context.font = "Bold " + fontsize + "px Arial";
+ 	context.textBaseline = "middle";
+ 	context.textAlign = "center";
+ 	context.fillStyle = "rgba(0, 0, 0, 0.7)";
+ 	context.fillRect(0, 0, canvas.width, canvas.height);
+ 	context.fillStyle = colorStr;
+ 	context.fillText(message, canvas.width / 2, canvas.height / 2);
+ 	const texture = new THREE.CanvasTexture(canvas);
+ 	texture.minFilter = THREE.LinearFilter;
+ 	texture.magFilter = THREE.LinearFilter;
+ 	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false }));
+ 	sprite.initialRatio = canvas.width / canvas.height;
+ 	return sprite;
+ }
+
  function autoRespawn() {
  	if (qeqehaxConfig.autoRespawn === true) {
  		const respawnbtn = document.querySelector('.sc-kdneuM.faxTIQ')
@@ -2256,6 +2362,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	target: false,
  	angleDifference: Infinity,
  	entity: false,
+ 	priority: -1,
  };
  let targetCheckIndex = 0;
  const entityLastPositions = new Map();
@@ -2584,6 +2691,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			target: false,
  			angleDifference: Infinity,
  			entity: false,
+ 			priority: -1,
  		};
  	} else {
  		if (aimbotTarget.entity) {
@@ -2912,6 +3020,61 @@ input[type="range"]:hover::-moz-range-thumb {
 
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
+
+ 			let totalHeldSize = 0;
+ 			const scanWeapon = (obj) => {
+ 				if (obj === entity.myObject3D) return;
+ 				if (obj.material && obj.material.map && obj.material.map.image instanceof HTMLCanvasElement) return;
+ 				if (obj.type === 'Sprite' || obj.isSprite) return;
+ 				if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 					totalHeldSize += obj.geometry.attributes.position.count;
+ 				}
+ 				if (obj && obj[childrenKey] && obj[childrenKey].length > 0) {
+ 					for (let child of obj[childrenKey]) scanWeapon(child);
+ 				}
+ 			};
+ 			scanWeapon(entity);
+
+ 			entity.weaponPriority = getWeaponPriority(totalHeldSize);
+ 			const weaponName = resolveWeaponName(totalHeldSize);
+
+ 			let shouldShowWeaponEsp = (entity.ennemy && qeqehaxConfig.weaponEsp) || (!entity.ennemy && qeqehaxConfig.showNameTags);
+ 			if (shouldShowWeaponEsp) {
+ 				let fullTextString = "";
+ 				if (entity.ennemy) {
+ 					fullTextString = `HOLDING [${weaponName}]`;
+ 				} else {
+ 					let pName = entity.playerName ? entity.playerName : "TEAMMATE";
+ 					fullTextString = `${pName} | [${weaponName}]`;
+ 				}
+ 				if (!entity.myObject3D.nameSprite || entity.myObject3D.lastNameString !== fullTextString) {
+ 					if (entity.myObject3D.nameSprite) {
+ 						entity.myObject3D.remove(entity.myObject3D.nameSprite);
+ 					}
+ 					const wSprite = makeTextSprite(fullTextString, entity.ennemy ? "#ff3333" : "#33ff33");
+ 					entity.myObject3D.add(wSprite);
+ 					entity.myObject3D.nameSprite = wSprite;
+ 					entity.myObject3D.lastNameString = fullTextString;
+ 				}
+ 				const nameSprite = entity.myObject3D.nameSprite;
+ 				nameSprite.visible = true;
+ 				nameSprite.position.y = isSneak ? 2.0 : 2.8;
+ 				let baseScale = entity.ennemy ? 5.0 : 2.0;
+ 				let finalScale = baseScale;
+ 				if (qeqehaxConfig.nameScaling) {
+ 					const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
+ 					const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
+ 					let multiplier = entity.ennemy ? 0.02 : 0.05;
+ 					finalScale = dist * multiplier;
+ 					if (finalScale < 0.3) finalScale = 0.3;
+ 				}
+ 				nameSprite.scale.set(finalScale * nameSprite.initialRatio, finalScale, 1);
+ 			} else {
+ 				if (entity.myObject3D.nameSprite) {
+ 					entity.myObject3D.nameSprite.visible = false;
+ 				}
+ 			}
+
  			// Bone manipulation (disabled)
  			// for (let i = 0; i < skinnedMesh.skeleton.bones.length; i++) {
  			// 	if (positionsAreEqual(entity.lastPosition, key2pos(entity.position))) break;
@@ -3030,7 +3193,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.outline.visible = qeqehaxConfig.showOutline === 2 || (qeqehaxConfig.showOutline === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.playerWireframe.visible = qeqehaxConfig.showWireframe === 2 || (qeqehaxConfig.showWireframe === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy;
+ 			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !entity.myObject3D.nameSprite;
  			entity.myObject3D.triggerMesh.visible = debug;
 
  			setTransform(entity.myObject3D, entity, false);
@@ -3074,7 +3237,8 @@ input[type="range"]:hover::-moz-range-thumb {
  				colorArray.push(color.r, color.g, color.b, color.a);
  				colorArray.push(color.r, color.g, color.b, color.a);
  			}
- 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && !aimbotTarget.target && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore) && targetCheckIndex == 0) {
+ 			const currentPriority = entity.weaponPriority || 1;
+ 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore) && targetCheckIndex == 0) {
  				if (entity.friend) {
  					return;
  				}
@@ -3093,7 +3257,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(clientCamera.quaternion);
  				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
  				const angleDifference = cameraVector.angleTo(targetVector);
- 				if ((angleDifference < qeqehaxConfig.maxAngleInRadians && angleDifference < aimbotTarget.angleDifference) || !qeqehaxConfig.aimRadius) {
+ 				if ((angleDifference < qeqehaxConfig.maxAngleInRadians && (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference))) || !qeqehaxConfig.aimRadius) {
  					const rayDir = new THREE.Vector3();
  					rayDir.subVectors(target, selfPos).normalize();
  					raycaster.set(selfPos, rayDir);
@@ -3101,6 +3265,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					if (qeqehaxConfig.aimbotIgnoreWall) {
  						aimbotTarget.angleDifference = angleDifference;
  						aimbotTarget.target = target;
+ 						aimbotTarget.priority = currentPriority;
  					} else {
  						// Primary raycast: check if target is behind solid geometry
  						let totalHits = 0;
@@ -3153,6 +3318,7 @@ input[type="range"]:hover::-moz-range-thumb {
  						if (!behindBlock) {
  							aimbotTarget.angleDifference = angleDifference;
  							aimbotTarget.target = target;
+ 							aimbotTarget.priority = currentPriority;
  							color.setHSL(time % 2000 / 2000, 1, 0.5);
  						}
  					}
