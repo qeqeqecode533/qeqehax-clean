@@ -1587,6 +1587,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
 
  		if (hasProjectionMatrix && matrixWorldKey) {
+ 			console.log('Found camera', {
+ 				object
+ 			}, object);
  			worldCamera = object;
  			object[projectionMatrixKey] = new Proxy(object[projectionMatrixKey], {
  				get: function(target, prop) {
@@ -1635,6 +1638,9 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (Array.isArray(element) && element.length === 9 && element[0] && element[0].hasOwnProperty('uuid')) childrenKey = key;
 
  		if (childrenKey) {
+ 			console.log('Found scene', {
+ 				childrenKey
+ 			}, object);
  			worldScene = object;
  			window.worldScene = object;
  			renderer.setAnimationLoop(animate);
@@ -1648,6 +1654,9 @@ input[type="range"]:hover::-moz-range-thumb {
  	let viewModelUUID;
  	if (object[childrenKey].length === 4) {
  		viewModelUUID = object.uuid;
+ 		console.log('Found viewmodel', {
+ 			childrenKey
+ 		}, object);
  	}
  	if (object.uuid === viewModelUUID) {
  		viewModel = object;
@@ -1661,6 +1670,9 @@ input[type="range"]:hover::-moz-range-thumb {
  	let tempuuid;
  	if (object[childrenKey].length === 0) {
  		tempuuid = object.uuid;
+ 		console.log('Found random object', {
+ 			childrenKey
+ 		}, object);
  	}
  	if (object.uuid === tempuuid) {
  		tempObject = object;
