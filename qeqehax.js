@@ -3324,7 +3324,12 @@ input[type="range"]:hover::-moz-range-thumb {
  		cube.visible = false;
  	}
  	setTransform(camera, worldScene, false);
- 	setTransform(camera, worldCamera, false);
+ 	if (qeqehaxConfig.freecam) {
+ 		camera.position.copy(clientCamera.position);
+ 		camera.quaternion.copy(clientCamera.quaternion);
+ 	} else {
+ 		setTransform(camera, worldCamera, false);
+ 	}
  }
  window.addEventListener('resize', () => {
  	renderer.setSize(window.innerWidth, window.innerHeight);
