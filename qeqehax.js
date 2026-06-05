@@ -2310,7 +2310,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	const cam1 = xyz2YawPitch(worldCamera);
  	const selfPos = key2pos(worldCamera.position);
   const selfRot = worldCamera.rotation.clone();
-  console.log(selfRot);
  	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
  	if (qeqehaxConfig.hackList) {
