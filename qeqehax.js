@@ -1643,6 +1643,8 @@ input[type="range"]:hover::-moz-range-thumb {
  const scene = new THREE.Scene();
  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
  camera.rotation.order = 'YXZ';
+ camera.layers.enable(1);
+ const LAYER_MAIN_ONLY = 1;
  let saveViewport = new THREE.Vector4();
  let saveScissor = new THREE.Vector4();
  let minimapViewport = new THREE.Vector4(20, window.innerHeight - 250 - 20, 250, 250);
@@ -1677,6 +1679,23 @@ input[type="range"]:hover::-moz-range-thumb {
  function setTransform(target, transform, isMatrix = true) {
  	const matrix = new THREE.Matrix4().fromArray(isMatrix ? transform : transform[matrixWorldKey][matrixElKey]);
  	matrix.decompose(target.position, target.quaternion, target.scale);
+ }
+
+ const sharedResources = new Set();
+ function markShared(obj) { sharedResources.add(obj); return obj; }
+ [outlineMats, meshMats, boxMeshMats].forEach(group => Object.values(group).forEach(m => sharedResources.add(m)));
+
+ function disposeObject(obj) {
+ 	if (obj.children) {
+ 		for (let i = obj.children.length - 1; i >= 0; i--) disposeObject(obj.children[i]);
+ 	}
+ 	if (obj.geometry && !sharedResources.has(obj.geometry)) obj.geometry.dispose();
+ 	if (obj.material) {
+ 		if (!sharedResources.has(obj.material)) {
+ 			if (obj.material.map) obj.material.map.dispose();
+ 			obj.material.dispose();
+ 		}
+ 	}
  }
 
  doOnce = (fn) => {
@@ -2008,20 +2027,27 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  const raycaster = new THREE.Raycaster();
- const edgesGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
- const boxGeometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
- const box2dGeometry = new THREE.PlaneGeometry(1, 1);
- const box2dEdge = new THREE.EdgesGeometry(box2dGeometry);
- const glassBoxGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
- const glassEdgesGeo = new THREE.EdgesGeometry(glassBoxGeo);
+ const edgesGeometry = markShared(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)));
+ const boxGeometry = markShared(new THREE.BoxGeometry(0.5, 0.5, 0.5));
+ const box2dGeometry = markShared(new THREE.PlaneGeometry(1, 1));
+ const box2dEdge = markShared(new THREE.EdgesGeometry(box2dGeometry));
+ const glassBoxGeo = markShared(new THREE.BoxGeometry(0.3, 0.3, 0.3));
+ const glassEdgesGeo = markShared(new THREE.EdgesGeometry(glassBoxGeo));
 
+ const MAX_TRACER_LINES = 256;
+ const linePositionBuffer = new Float32Array(MAX_TRACER_LINES * 2 * 3);
+ const lineColorBuffer = new Float32Array(MAX_TRACER_LINES * 2 * 4);
  const lineGeometry = new THREE.BufferGeometry();
+ lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositionBuffer, 3));
+ lineGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lineColorBuffer, 4));
+ lineGeometry.setDrawRange(0, 0);
  const lineMaterial = new THREE.LineBasicMaterial({
  	vertexColors: true,
  	transparent: true
  });
  const line = new THREE.LineSegments(lineGeometry, lineMaterial);
  line.frustumCulled = false;
+ line.layers.set(LAYER_MAIN_ONLY);
  scene.add(line);
 
  const dummyLookAt = new THREE.PerspectiveCamera();
@@ -2081,6 +2107,7 @@ input[type="range"]:hover::-moz-range-thumb {
  viewArrow.line.frustumCulled = false;
  viewArrow.cone.frustumCulled = false;
  ghostGroup.add(viewArrow);
+ ghostGroup.traverse(obj => obj.layers.set(LAYER_MAIN_ONLY));
  scene.add(ghostGroup);
 
  // Minimap self-arrow
@@ -2096,7 +2123,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  const chunkMaterial = new THREE.MeshNormalMaterial();
 
- const boxPlayerGeometry = new THREE.BoxGeometry(1, 1, 1);
+ const boxPlayerGeometry = markShared(new THREE.BoxGeometry(1, 1, 1));
 
  // Crosshair circle
  const crosshairGeometry = new THREE.CircleGeometry(0.5, 4);
@@ -2106,6 +2133,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	opacity: 1
  });
  const crosshair = new THREE.LineLoop(crosshairGeometry, crosshairMaterial);
+ crosshair.layers.set(LAYER_MAIN_ONLY);
  const crosshairGeometry2 = new THREE.CircleGeometry(0.5, 16);
  const crosshairMaterial2 = new THREE.LineBasicMaterial({
  	color: 0x0000ff,
@@ -2113,6 +2141,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	opacity: 0.5
  });
  const crosshair2 = new THREE.LineLoop(crosshairGeometry2, crosshairMaterial2);
+ crosshair2.layers.set(LAYER_MAIN_ONLY);
  camera.add(crosshair);
  camera.add(crosshair2);
  scene.add(camera);
@@ -2227,6 +2256,7 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  const cube = new THREE.Mesh(boxPlayerGeometry, boxMeshMats.self);
+ cube.layers.set(LAYER_MAIN_ONLY);
  scene.add(cube);
 
  function pos2key(obj, pos) {
@@ -2408,7 +2438,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  const blockMaterials = {};
  for (const [key, col] of Object.entries(blockColors)) {
- 	blockMaterials[key] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 });
+ 	blockMaterials[key] = markShared(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 }));
  }
 
  function animate(time) {
@@ -2702,12 +2732,11 @@ input[type="range"]:hover::-moz-range-thumb {
  	var now = Date.now();
  	const entities = childrenKey ? worldScene[childrenKey][5][childrenKey] : [];
  	const lineOrigin = camera.localToWorld(new THREE.Vector3(0, 0, -10));
- 	const linePositions = [];
+ 	let lineVertexCount = 0;
  	crosshair.position.z = calculateValue(0.02);
  	crosshair2.position.z = calculateValue(qeqehaxConfig.maxAngleInRadians);
  	crosshair.visible = (qeqehaxConfig.customCrosshair == 2) || (qeqehaxConfig.customCrosshair == 1 && !aimKey);
  	crosshair2.visible = qeqehaxConfig.aimRadius;
- 	const colorArray = [];
  	const aimbotTarget = { target: null, angleDifference: Infinity, entity: null, priority: -1 };
  	const isRaycastFrame = (raycastFrame % qeqehaxConfig.raycastInterval) === 0;
  	raycastFrame++;
@@ -2786,7 +2815,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					for (let block of RenderBlocks[key]) {
  						block.logged = false;
  						if (block.myObject3D && block.myObject3D.renderBox) {
- 							block.myObject3D.remove(block.myObject3D.renderBox);
+ 							disposeObject(block.myObject3D);
  							scene.remove(block.myObject3D);
  							block.myObject3D.renderBox = null;
  							block.myObject3D = null;
@@ -2906,7 +2935,13 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  		if (typeof entity.visible === 'boolean' && !entity.visible) {
  			entity.myObject3D.visible = false;
- 			if (entity.itemBox) entity.itemBox.visible = false;
+ 			if (entity.itemBox) {
+ 				disposeObject(entity.itemBox);
+ 				scene.remove(entity.itemBox);
+ 				entity.itemBox = null;
+ 				entity.itemNameSprite = null;
+ 				entity.lastTag = "";
+ 			}
  			if (entity.myObject3D.dirArrow) entity.myObject3D.dirArrow.visible = false;
  			entity.alive = false;
  			return;
@@ -2935,11 +2970,13 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.ennemy = isEnnemy(entity);
  			entity.friend = isFriend(entity);
  			const sprite = createSprite(entity.playerName, colors.friend);
+ 			sprite.layers.set(LAYER_MAIN_ONLY);
  			if (!entity.myObject3D.sprite) {
  				entity.myObject3D.add(sprite);
  				entity.myObject3D.sprite = sprite;
  			}
  			const playerMesh = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
+ 			playerMesh.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(playerMesh);
  			entity.myObject3D.playerMesh = playerMesh;
  			const playerMiniMap = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
@@ -2948,21 +2985,26 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.playerMiniMap = playerMiniMap;
  			const outline = new THREE.LineSegments(edgesGeometry, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
  			outline.frustumCulled = false;
+ 			outline.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(outline);
  			entity.myObject3D.outline = outline;
  			const boxMesh = new THREE.Mesh(boxPlayerGeometry, entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player);
  			boxMesh.position.y = 0.625;
+ 			boxMesh.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(boxMesh);
  			entity.myObject3D.boxMesh = boxMesh;
  			const playerWireframe = new THREE.LineSegments(skinnedMesh.geometry, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
+ 			playerWireframe.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(playerWireframe);
  			entity.myObject3D.playerWireframe = playerWireframe;
  			const box2d = new THREE.LineSegments(box2dEdge, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
  			box2d.position.y = 0.625;
+ 			box2d.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(box2d);
  			entity.myObject3D.box2d = box2d;
  			const triggerMesh = new THREE.Mesh(boxPlayerGeometry, entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player);
  			triggerMesh.position.y = 0.625;
+ 			triggerMesh.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(triggerMesh);
  			entity.myObject3D.triggerMesh = triggerMesh;
  			const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
@@ -2972,6 +3014,9 @@ input[type="range"]:hover::-moz-range-thumb {
  			dirArrow.line.frustumCulled = false;
  			dirArrow.cone.frustumCulled = false;
  			dirArrow.visible = false;
+ 			dirArrow.layers.set(LAYER_MAIN_ONLY);
+ 			dirArrow.line.layers.set(LAYER_MAIN_ONLY);
+ 			dirArrow.cone.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(dirArrow);
  			entity.myObject3D.dirArrow = dirArrow;
  			const dir = new THREE.Vector3(0, 0, -1);
@@ -3050,9 +3095,12 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  				if (!entity.myObject3D.nameSprite || entity.myObject3D.lastNameString !== fullTextString) {
  					if (entity.myObject3D.nameSprite) {
+ 						entity.myObject3D.nameSprite.material.map.dispose();
+ 						entity.myObject3D.nameSprite.material.dispose();
  						entity.myObject3D.remove(entity.myObject3D.nameSprite);
  					}
  					const wSprite = makeTextSprite(fullTextString, entity.ennemy ? "#ff3333" : "#33ff33");
+ 					wSprite.layers.set(LAYER_MAIN_ONLY);
  					entity.myObject3D.add(wSprite);
  					entity.myObject3D.nameSprite = wSprite;
  					entity.myObject3D.lastNameString = fullTextString;
@@ -3261,10 +3309,14 @@ input[type="range"]:hover::-moz-range-thumb {
  					color.set(colors.player);
  				}
  				color.a = 1;
- 				linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
- 				linePositions.push(pos.x, pos.y, pos.z);
- 				colorArray.push(color.r, color.g, color.b, color.a);
- 				colorArray.push(color.r, color.g, color.b, color.a);
+ 				if (lineVertexCount + 2 <= MAX_TRACER_LINES * 2) {
+ 					const pi = lineVertexCount * 3, ci = lineVertexCount * 4;
+ 					linePositionBuffer[pi] = lineOrigin.x; linePositionBuffer[pi+1] = lineOrigin.y; linePositionBuffer[pi+2] = lineOrigin.z;
+ 					linePositionBuffer[pi+3] = pos.x; linePositionBuffer[pi+4] = pos.y; linePositionBuffer[pi+5] = pos.z;
+ 					lineColorBuffer[ci] = color.r; lineColorBuffer[ci+1] = color.g; lineColorBuffer[ci+2] = color.b; lineColorBuffer[ci+3] = color.a;
+ 					lineColorBuffer[ci+4] = color.r; lineColorBuffer[ci+5] = color.g; lineColorBuffer[ci+6] = color.b; lineColorBuffer[ci+7] = color.a;
+ 					lineVertexCount += 2;
+ 				}
  			}
  			const currentPriority = entity.weaponPriority || 1;
  			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
@@ -3360,8 +3412,10 @@ input[type="range"]:hover::-moz-range-thumb {
  				const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2, transparent: true, opacity: 0.9, depthTest: false });
  				entity.itemBox = new THREE.Mesh(glassBoxGeo, innerMat);
  				entity.itemBox.frustumCulled = false;
+ 				entity.itemBox.layers.set(LAYER_MAIN_ONLY);
  				const edges = new THREE.LineSegments(glassEdgesGeo, edgeMat);
  				edges.frustumCulled = false;
+ 				edges.layers.set(LAYER_MAIN_ONLY);
  				entity.itemBox.add(edges);
  				scene.add(entity.itemBox);
  				entity.lastTag = "";
@@ -3448,7 +3502,11 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.itemBox.children[0].material.color.setHex(targetHex);
  			const currentTag = targetStr + displayName;
  			if (qeqehaxConfig.showItemNames && entity.lastTag !== currentTag) {
- 				if (entity.itemNameSprite) entity.itemBox.remove(entity.itemNameSprite);
+ 				if (entity.itemNameSprite) {
+ 					entity.itemNameSprite.material.map.dispose();
+ 					entity.itemNameSprite.material.dispose();
+ 					entity.itemBox.remove(entity.itemNameSprite);
+ 				}
  				const canvas = document.createElement('canvas');
  				const ctx = canvas.getContext('2d');
  				ctx.font = "Bold 70px Arial";
@@ -3465,6 +3523,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				ctx.fillText(displayName, canvas.width / 2, canvas.height / 2);
  				const tex = new THREE.CanvasTexture(canvas);
  				const newSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+ 				newSprite.layers.set(LAYER_MAIN_ONLY);
  				const textScale = 0.2;
  				newSprite.scale.set(textScale * (canvas.width / canvas.height), textScale, 1);
  				newSprite.position.y = 0.4;
@@ -3500,9 +3559,14 @@ input[type="range"]:hover::-moz-range-thumb {
  				let r = (targetHex >> 16 & 255) / 255;
  				let g = (targetHex >> 8 & 255) / 255;
  				let b = (targetHex & 255) / 255;
- 				linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
- 				linePositions.push(entity.itemBox.position.x, entity.itemBox.position.y, entity.itemBox.position.z);
- 				colorArray.push(r, g, b, 0.8, r, g, b, 0.8);
+ 				if (lineVertexCount + 2 <= MAX_TRACER_LINES * 2) {
+ 					const pi = lineVertexCount * 3, ci = lineVertexCount * 4;
+ 					linePositionBuffer[pi] = lineOrigin.x; linePositionBuffer[pi+1] = lineOrigin.y; linePositionBuffer[pi+2] = lineOrigin.z;
+ 					linePositionBuffer[pi+3] = entity.itemBox.position.x; linePositionBuffer[pi+4] = entity.itemBox.position.y; linePositionBuffer[pi+5] = entity.itemBox.position.z;
+ 					lineColorBuffer[ci] = r; lineColorBuffer[ci+1] = g; lineColorBuffer[ci+2] = b; lineColorBuffer[ci+3] = 0.8;
+ 					lineColorBuffer[ci+4] = r; lineColorBuffer[ci+5] = g; lineColorBuffer[ci+6] = b; lineColorBuffer[ci+7] = 0.8;
+ 					lineVertexCount += 2;
+ 				}
  			}
  		}
  	});
@@ -3653,35 +3717,30 @@ input[type="range"]:hover::-moz-range-thumb {
  		setFiring(false, targetDistance);
  	}
  	// Ghost tracer line from freecam to real position
- 	if (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) {
- 		linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
- 		linePositions.push(savedGhostPos.x, savedGhostPos.y - 0.7, savedGhostPos.z);
- 		colorArray.push(1, 1, 0, 0.8);
- 		colorArray.push(1, 1, 0, 0.8);
+ 	if (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers && lineVertexCount + 2 <= MAX_TRACER_LINES * 2) {
+ 		const pi = lineVertexCount * 3, ci = lineVertexCount * 4;
+ 		linePositionBuffer[pi] = lineOrigin.x; linePositionBuffer[pi+1] = lineOrigin.y; linePositionBuffer[pi+2] = lineOrigin.z;
+ 		linePositionBuffer[pi+3] = savedGhostPos.x; linePositionBuffer[pi+4] = savedGhostPos.y - 0.7; linePositionBuffer[pi+5] = savedGhostPos.z;
+ 		lineColorBuffer[ci] = 1; lineColorBuffer[ci+1] = 1; lineColorBuffer[ci+2] = 0; lineColorBuffer[ci+3] = 0.8;
+ 		lineColorBuffer[ci+4] = 1; lineColorBuffer[ci+5] = 1; lineColorBuffer[ci+6] = 0; lineColorBuffer[ci+7] = 0.8;
+ 		lineVertexCount += 2;
  	}
- 	line.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colorArray, 4));
- 	line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+ 	line.geometry.attributes.position.needsUpdate = true;
+ 	line.geometry.attributes.color.needsUpdate = true;
+ 	line.geometry.setDrawRange(0, lineVertexCount);
  	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0;
 
  	renderer.render(scene, camera);
 
- 	// Minimap
+ 	// Minimap — layers handle visibility, just enable minimap meshes and set scale
  	const scale = qeqehaxConfig.mapZoom / 3;
  	entities.forEach(entity => {
  		if (entity.isPlayer) {
- 			entity.myObject3D.playerMesh.visible = false;
- 			entity.myObject3D.playerWireframe.visible = false;
- 			entity.myObject3D.boxMesh.visible = false;
- 			entity.myObject3D.outline.visible = false;
  			entity.myObject3D.playerMiniMap.visible = true;
  			entity.myObject3D.playerMiniMap.scale.set(scale, 1, scale);
  		}
- 		if (entity.itemBox) entity.itemBox.visible = false;
- 		if (entity.myObject3D.dirArrow) entity.myObject3D.dirArrow.visible = false;
  	});
  	if (worldCamera) {
- 		line.visible = false;
- 		crosshair.visible = false;
  		minimapCamera.left = -qeqehaxConfig.mapZoom;
  		minimapCamera.right = qeqehaxConfig.mapZoom;
  		minimapCamera.top = qeqehaxConfig.mapZoom;
@@ -3741,7 +3800,10 @@ input[type="range"]:hover::-moz-range-thumb {
  			child.visible = false;
  		}
  	});
- 	childrenToRemove.forEach(child => scene.remove(child));
+ 	childrenToRemove.forEach(child => {
+ 		disposeObject(child);
+ 		scene.remove(child);
+ 	});
  	if (qeqehaxConfig.freecam || qeqehaxConfig.thirdPerson == 1) {
  		cube.visible = true;
  		worldCamera.position.copy(pos2key(worldCamera.position, qeqehaxConfig.freecam ? freecamPos : tppPos));
