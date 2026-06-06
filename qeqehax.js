@@ -3004,7 +3004,6 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.box2d = box2d;
  			const triggerMesh = new THREE.Mesh(boxPlayerGeometry, entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player);
  			triggerMesh.position.y = 0.625;
- 			triggerMesh.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(triggerMesh);
  			entity.myObject3D.triggerMesh = triggerMesh;
  			const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
@@ -3732,13 +3731,15 @@ input[type="range"]:hover::-moz-range-thumb {
 
  	renderer.render(scene, camera);
 
- 	// Minimap — layers handle visibility, just enable minimap meshes and set scale
+ 	// Minimap — layers handle render exclusion, but we still reset item visibility
+ 	// so stale item boxes (entities removed from array) become invisible
  	const scale = qeqehaxConfig.mapZoom / 3;
  	entities.forEach(entity => {
  		if (entity.isPlayer) {
  			entity.myObject3D.playerMiniMap.visible = true;
  			entity.myObject3D.playerMiniMap.scale.set(scale, 1, scale);
  		}
+ 		if (entity.itemBox) entity.itemBox.visible = false;
  	});
  	if (worldCamera) {
  		minimapCamera.left = -qeqehaxConfig.mapZoom;
