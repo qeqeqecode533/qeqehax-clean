@@ -43,7 +43,7 @@
  hackListElement.innerHTML = 'Hack List';
  hackListElement.style.position = 'absolute';
  hackListElement.style.top = '30%';
- hackListElement.style.left = '0px';
+ hackListElement.style.right = '0px';
  hackListElement.style.background = 'rgba(0, 0, 0, 0.5)';
  hackListElement.style.color = '#e6f0ff';
  hackListElement.style.padding = '10px';
@@ -3032,9 +3032,10 @@ input[type="range"]:hover::-moz-range-thumb {
  				let baseScale = entity.ennemy ? 5 : 2;
  				const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
  				const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
+        const factor = 0.5;
  				let multiplier = entity.ennemy ? 0.02 : 0.05;
- 				let finalScale = dist * multiplier * 0.7;
- 				if (finalScale < 0.21) finalScale = 0.21;
+ 				let finalScale = dist * multiplier * factor;
+ 				if (finalScale < 0.3 * factor) finalScale = 0.3 * factor;
  				nameSprite.scale.set(finalScale * nameSprite.initialRatio, finalScale, 1);
  			} else {
  				if (entity.myObject3D.nameSprite) {
