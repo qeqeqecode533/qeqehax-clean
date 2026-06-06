@@ -233,7 +233,9 @@
  	"447": { name: "PREMIUM SHIELD POTION", str: "#3366FF" },
  	"72": { name: "IRON", str: "#FFFFFF" },
  	"88": { name: "EMERALD", str: "#00FF00" },
- 	"54": { name: "SULFUR", str: "#CC6600" }
+ 	"54": { name: "SULFUR", str: "#CC6600" },
+  "82": { name: "RUBY", str: "#E0115F" },
+  "96": { name: "SAPPHIRE", str: "#8BA2E7" },
  };
 
  const customHeldDict = {
@@ -243,7 +245,7 @@
  	"3162": "BLOCK", "3226": "EMERALD", "6823": "TACTICAL ASSAULT RIFLE ❗",
  	"3358": "SHOVEL", "6451": "ELITE ASSAULT RIFLE ❗", "3739": "MINI SHIELD POTION",
  	"4903": "STRIKE PISTOL ❗", "3585": "PREMIUM SHIELD POTION", "8257": "SHOTGUN ❗",
- 	"3192": "SULFUR", "6715": "AK RIFLE ❗", "6747": "REVOLVER ❗"
+ 	"3192": "SULFUR", "6715": "AK RIFLE ❗", "6747": "REVOLVER ❗",
  };
 
  const aimbotPriority1 = [7533, 5619, 6823, 6451, 8257, 6715];
@@ -2388,7 +2390,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	ironOre: new THREE.Color(0xB0C4DE),
  	emeraldOre: new THREE.Color(0x50C878),
  	rubyOre: new THREE.Color(0xE0115F),
- 	sapphireOre: new THREE.Color(0x0F52BA),
+ 	sapphireOre: new THREE.Color(0x8BA2E7),
  	sulfurOre: new THREE.Color(0xFFFF00),
  	don1: new THREE.Color(0xADD8E6),
  	don2: new THREE.Color(0xADD8E6),
@@ -3050,8 +3052,8 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  				const nameSprite = entity.myObject3D.nameSprite;
  				nameSprite.visible = true;
- 				nameSprite.position.y = isSneak ? 2.0 : 2.8;
- 				let baseScale = entity.ennemy ? 5.0 : 2.0;
+ 				nameSprite.position.y = isSneak ? 1.4 : 1.8;
+ 				let baseScale = entity.ennemy ? 5 : 2;
  				const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
  				const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
  				let multiplier = entity.ennemy ? 0.02 : 0.05;
@@ -3412,7 +3414,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				foundKey = lookupKeyVoxel;
  			}
  			if (voxelCount === 0) {
- 				baseName = "Loading...";
+ 				baseName = "Spray";
  				targetStr = "#aaaaaa";
  				isKnownItem = true;
  			} else if (foundKey) {
