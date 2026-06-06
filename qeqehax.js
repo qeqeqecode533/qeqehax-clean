@@ -3193,10 +3193,10 @@ input[type="range"]:hover::-moz-range-thumb {
  				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
  				entity.myObject3D.dirArrow.visible = showArrow;
  				if (showArrow) {
- 					const boneRot = skinnedMesh.skeleton.bones[5].rotation;
- 					const forward = new THREE.Vector3(0, 0, -1).applyEuler(boneRot);
- 					const localForward = forward.applyQuaternion(entity.myObject3D.quaternion.clone().invert());
- 					entity.myObject3D.dirArrow.setDirection(localForward);
+ 					const worldDir = new THREE.Vector3();
+ 					skinnedMesh.skeleton.bones[5].getWorldDirection(worldDir);
+ 					const localDir = worldDir.applyQuaternion(entity.myObject3D.quaternion.clone().invert());
+ 					entity.myObject3D.dirArrow.setDirection(localDir);
  					entity.myObject3D.dirArrow.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
  					entity.myObject3D.dirArrow.position.y = isSneak ? 0.775 : 1.15;
  				}
