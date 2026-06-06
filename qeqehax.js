@@ -1,5 +1,5 @@
  // ==UserScript==
- // @name        qeqehax mac ver
+ // @name        qeqehax mac ver test
  // @namespace   http://tampermonkey.net/
  // @match       *://voxiom.io/*
  // @match       *://historynotes.club/*
@@ -2478,7 +2478,6 @@ input[type="range"]:hover::-moz-range-thumb {
  }
 
  function animate(time) {
-  qeqehaxConfig.hideViewModel = !qeqehaxConfig.hideViewModel; // For testing
  	window.nearbyItemCounts.clear();
  	const targetCheckInterval = qeqehaxConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
