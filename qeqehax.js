@@ -283,66 +283,19 @@
  	return 1;
  }
 
- // Radar Panel
- if (!document.getElementById('side-player-list')) {
- 	const listUI = document.createElement('div');
- 	listUI.id = 'side-player-list';
- 	listUI.style = `
- 		position: fixed; top: 230px; left: 0px; width: 300px;
- 		background: rgba(0, 0, 0, 0.85);
- 		border-left: 5px solid #00ff00;
- 		color: white;
- 		font-family: 'Segoe UI', sans-serif;
- 		font-size: 16px;
- 		z-index: 10001; padding: 15px; border-radius: 0 10px 10px 0;
- 		pointer-events: none;
- 		box-shadow: 8px 8px 20px rgba(0,0,0,0.6);
- 		transition: border-left-color 0.2s ease;
- 	`;
- 	const radarStyle = document.createElement("style");
- 	radarStyle.innerText = `
- 		.radar-row {
- 			display: flex; align-items: center; margin-bottom: 8px; transition: all 0.2s; padding: 2px 5px; border-radius: 4px;
- 		}
- 		.dist-text {
- 			margin-left: auto; color: #00ffff !important; font-size: 13px; font-weight: bold; opacity: 1 !important; text-shadow: 1px 1px 2px #000;
- 		}
- 		#list-content::-webkit-scrollbar { width: 4px; }
- 		#list-content.tab-players::-webkit-scrollbar-thumb { background: #00ff00; border-radius: 4px; }
- 		#list-content.tab-items::-webkit-scrollbar-thumb { background: #0088ff; border-radius: 4px; }
- 	`;
- 	document.head.appendChild(radarStyle);
- 	listUI.innerHTML = `
- 		<div id="radar-header" style="color:#00ff00; font-weight:bold; margin-bottom:8px; border-bottom:1px solid #00ff00; padding-bottom:5px; font-size:12px; letter-spacing:1px; text-transform: uppercase; transition: all 0.2s ease;">
- 			RADAR (<span id="radar-count" style="color: #00ff00; transition: color 0.2s ease;">0</span>)
- 		</div>
- 		<div style="display: flex; gap: 5px; margin-bottom: 10px; pointer-events: auto;">
- 			<button id="btn-radar-players" onclick="window.setRadarMode('players')" style="flex:1; background: #00ff00; color: black; border: 1px solid #00ff00; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0; transition: all 0.2s ease;">PLAYERS</button>
- 			<button id="btn-radar-items" onclick="window.setRadarMode('items')" style="flex:1; background: transparent; color: #0088ff; border: 1px solid #0088ff; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0; transition: all 0.2s ease;">ITEMS</button>
- 		</div>
- 		<div id="list-content" class="tab-players" style="pointer-events: auto; max-height: calc(100vh - 380px); overflow-y: auto; overflow-x: hidden; padding-right: 2px;"></div>
- 	`;
- 	document.body.appendChild(listUI);
- }
-
  window.setRadarMode = function(mode) {
  	window.radarMode = mode;
  	const btnP = document.getElementById('btn-radar-players');
  	const btnI = document.getElementById('btn-radar-items');
- 	const listUI = document.getElementById('side-player-list');
- 	const header = document.getElementById('radar-header');
- 	const count = document.getElementById('radar-count');
- 	const contentBox = document.getElementById('list-content');
- 	btnP.style.background = 'transparent'; btnP.style.color = '#00ff00';
- 	btnI.style.background = 'transparent'; btnI.style.color = '#0088ff';
- 	if (mode === 'players') {
- 		btnP.style.background = '#00ff00'; btnP.style.color = 'black';
- 		listUI.style.borderLeftColor = '#00ff00'; header.style.color = '#00ff00'; count.style.color = '#00ff00'; header.style.borderBottomColor = '#00ff00';
- 		if (contentBox) contentBox.className = 'tab-players';
- 	} else if (mode === 'items') {
- 		btnI.style.background = '#0088ff'; btnI.style.color = 'white';
- 		listUI.style.borderLeftColor = '#0088ff'; header.style.color = '#0088ff'; count.style.color = '#0088ff'; header.style.borderBottomColor = '#0088ff';
- 		if (contentBox) contentBox.className = 'tab-items';
+ 	if (btnP) {
+ 		btnP.style.background = mode === 'players' ? 'rgba(0, 255, 0, 0.3)' : 'transparent';
+ 		btnP.style.color = '#00ff00';
+ 		btnP.style.border = '1px solid #00ff00';
+ 	}
+ 	if (btnI) {
+ 		btnI.style.background = mode === 'items' ? 'rgba(0, 136, 255, 0.3)' : 'transparent';
+ 		btnI.style.color = '#0088ff';
+ 		btnI.style.border = '1px solid #0088ff';
  	}
  };
 
@@ -1212,6 +1165,7 @@
  			Object.keys(categories).forEach((category, index) => {
  				createPanel(category, categories[category], index);
  			});
+ 			createRadarPanel();
  			updateGUI();
  			saveConfig();
  		};
@@ -1226,6 +1180,7 @@
  	Object.keys(categories).forEach((category, index) => {
  		createPanel(category, categories[category], index);
  	});
+ 	createRadarPanel();
  	localStorage.removeItem('qeqehax');
  }
 
@@ -1455,8 +1410,41 @@ input[type="range"]:hover::-moz-range-thumb {
     0% { background-position: 0% 0%; }
     100% { background-position: 200% 200%; }
 }
+#radar-panel .radar-row {
+    display: flex; align-items: center; margin-bottom: 6px; padding: 2px 4px; border-radius: 4px;
+}
+#radar-panel .radar-row .dist-text {
+    margin-left: auto; color: #00ffff; font-size: 11px; font-weight: bold;
+}
+#radar-content button {
+    flex: none;
+}
+#radar-content::-webkit-scrollbar { width: 4px; }
+#radar-content::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 4px; }
 `;
  document.head.appendChild(guiStyle);
+
+ function createRadarPanel() {
+ 	const existing = document.getElementById('radar-panel');
+ 	if (existing) existing.remove();
+ 	const panel = document.createElement('div');
+ 	panel.className = 'gui-panel';
+ 	panel.id = 'radar-panel';
+ 	const numCategories = Object.keys(categories).length;
+ 	panel.style.left = `${200 + numCategories * 250}px`;
+ 	panel.style.top = '100px';
+ 	panel.innerHTML = `<div class="title">Radar</div>
+ 		<div style="display: flex; gap: 4px; margin-bottom: 8px;">
+ 			<button id="btn-radar-players" style="flex: 1; font-size: 10px; font-weight: bold; padding: 4px 0; border: 1px solid #00ff00; background: rgba(0, 255, 0, 0.3); color: #00ff00;">PLAYERS</button>
+ 			<button id="btn-radar-items" style="flex: 1; font-size: 10px; font-weight: bold; padding: 4px 0; border: 1px solid #0088ff; background: transparent; color: #0088ff;">ITEMS</button>
+ 		</div>
+ 		<div id="radar-content" style="max-height: 400px; overflow-y: auto; overflow-x: hidden; font-size: 12px; color: #e6f0ff;"></div>`;
+ 	panel.querySelector('#btn-radar-players').addEventListener('mousedown', () => window.setRadarMode('players'));
+ 	panel.querySelector('#btn-radar-items').addEventListener('mousedown', () => window.setRadarMode('items'));
+ 	guiContainer.appendChild(panel);
+ 	makeDraggable(panel);
+ }
+ createRadarPanel();
 
  function updateGUI() {
  	document.querySelectorAll('.gui-panel .control').forEach(control => {
@@ -3871,56 +3859,48 @@ input[type="range"]:hover::-moz-range-thumb {
 
  // Radar update interval
  setInterval(() => {
- 	const radarContainer = document.getElementById('side-player-list');
- 	if (!radarContainer) return;
- 	if (!qeqehaxConfig.showRadar) { radarContainer.style.display = 'none'; return; } else { radarContainer.style.display = 'block'; }
- 	const content = document.getElementById('list-content');
- 	const countElement = document.getElementById('radar-count');
- 	if (!content || !countElement) return;
+ 	const radarPanel = document.getElementById('radar-panel');
+ 	if (!radarPanel) return;
+ 	if (!qeqehaxConfig.showRadar) { radarPanel.style.display = 'none'; return; } else { radarPanel.style.display = ''; }
+ 	const content = document.getElementById('radar-content');
+ 	if (!content) return;
  	let html = '';
  	if (window.radarMode === 'players') {
- 		countElement.innerText = window.playerMap ? window.playerMap.size : 0;
+ 		const count = window.playerMap ? window.playerMap.size : 0;
+ 		html += `<div style="color:#aaa; font-size:10px; margin-bottom:6px; text-align:center;">${count} player${count !== 1 ? 's' : ''} nearby</div>`;
  		if (!window.playerMap || window.playerMap.size === 0) {
- 			html = '<div style="color:#ffcc00; font-size:12px; font-weight:bold; text-align:center; padding: 10px;">NO ONE IN SIGHT...</div>';
+ 			html += '<div style="color:#ffcc00; font-size:11px; text-align:center; padding: 8px;">No one in sight...</div>';
  		} else {
  			const sortedPlayers = Array.from(window.playerMap.entries()).map(([name, data]) => ({ name, ...data })).sort((a, b) => a.dist - b.dist);
  			sortedPlayers.forEach(p => {
- 				html += `
- 					<div class="radar-row" style="color:${p.color}; text-shadow: 1px 1px 1px #000;">
- 						<span style="width:25px; text-align:center; font-size:18px; margin-right:5px; flex-shrink:0;">${p.arrow || "•"}</span>
- 						<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:900;">${p.name}</span>
- 						<span class="dist-text" style="margin-left:auto; color:#00ffff; font-weight:bold; font-size:12px;">${p.dist}m</span>
- 					</div>
- 				`;
+ 				html += `<div class="radar-row" style="color:${p.color};">
+ 					<span style="width:20px; text-align:center; font-size:14px; margin-right:4px; flex-shrink:0;">${p.arrow || "•"}</span>
+ 					<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold;">${p.name}</span>
+ 					<span class="dist-text">${p.dist}m</span>
+ 				</div>`;
  			});
  		}
  	} else if (window.radarMode === 'items') {
- 		const totalItems = Object.keys(window.globalItemDict).length;
- 		countElement.innerText = totalItems;
- 		html += `
- 			<div style="margin-bottom: 10px; pointer-events: auto; width: 100%;">
- 				<button onclick="window.resetTracers()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; padding: 6px 0; transition: all 0.2s ease;" title="Clear all tracer selections">DISABLE ALL ITEM TRACERS</button>
- 			</div>
- 		`;
+ 		html += `<div style="margin-bottom: 8px; width: 100%;">
+ 			<button onclick="window.resetTracers()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0;">DISABLE ALL TRACERS</button>
+ 		</div>`;
  		for (const key in window.globalItemDict) {
  			const itemDef = window.globalItemDict[key];
  			const count = window.nearbyItemCounts.get(key) || 0;
  			const isTraced = window.tracedItemKeys.has(key);
- 			const btnColor = isTraced ? "#2dd000" : "#555";
+ 			const btnColor = isTraced ? "#2dd000" : "rgba(0, 51, 102, 0.7)";
  			const btnText = isTraced ? "ON" : "OFF";
  			const itemColor = itemDef.str || "#ffffff";
  			const opacity = count > 0 ? "1" : "0.5";
- 			const countHtml = count > 0 ? `<span style="color:#00ff00;">[${count}]</span>` : `<span style="color:#777;">[0]</span>`;
+ 			const countHtml = count > 0 ? `<span style="color:#00ff00;">[${count}]</span>` : `<span style="color:#555;">[0]</span>`;
  			const nameUpper = itemDef.name.toUpperCase();
  			const isWeapon = (nameUpper.includes("RIFLE") || nameUpper.includes("GUN") || nameUpper.includes("PISTOL") || nameUpper.includes("SMG") || nameUpper.includes("SNIPER") || nameUpper.includes("REVOLVER") || nameUpper.includes("SHOVEL")) && !nameUpper.includes("AMMO");
- 			html += `
- 				<div class="radar-row" style="flex-direction: column; align-items: stretch; opacity: ${opacity}; transition: opacity 0.2s;">
- 					<div style="display: flex; align-items: center; width: 100%;">
- 						<button onmousedown="window.toggleItemTracer('${key}')" style="pointer-events: auto; margin-right: 10px; background: ${btnColor}; color: white; border: 1px solid ${itemColor}; border-radius: 4px; width: 26px; height: 26px; cursor: pointer; font-size: 14px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" title="Draw tracer to all items of this type">${btnText}</button>
- 						<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; color:${itemColor}; text-shadow: 1px 1px 2px #000;">${itemDef.name}</span>
- 						<span class="dist-text" style="margin-left:auto; font-weight:bold; font-size:12px;">${countHtml}</span>
- 					</div>
- 			`;
+ 			html += `<div class="radar-row" style="flex-direction: column; align-items: stretch; opacity: ${opacity};">
+ 				<div style="display: flex; align-items: center; width: 100%;">
+ 					<button onmousedown="window.toggleItemTracer('${key}')" style="margin-right: 6px; background: ${btnColor}; color: white; border: 1px solid ${itemColor}; border-radius: 4px; width: 24px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">${btnText}</button>
+ 					<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; color:${itemColor}; font-size:11px;">${itemDef.name}</span>
+ 					<span class="dist-text" style="font-size:11px;">${countHtml}</span>
+ 				</div>`;
  			if (isWeapon) {
  				const tiers = [
  					{ name: 'Good', color: '#2ecc71' },
@@ -3929,11 +3909,11 @@ input[type="range"]:hover::-moz-range-thumb {
  					{ name: 'Legend', color: '#f1c40f' },
  					{ name: 'Mythic', color: '#ff0000' }
  				];
- 				html += `<div style="display:flex; gap:4px; margin-left: 36px; margin-top: 4px; pointer-events: auto;">`;
+ 				html += `<div style="display:flex; gap:3px; margin-left: 30px; margin-top: 3px;">`;
  				tiers.forEach(t => {
  					const fKey = `${key}_${t.color}`;
  					const isActive = window.tracedItemKeys.has(fKey);
- 					html += `<button onmousedown="window.toggleItemTracer('${key}', '${t.color}')" style="background:${isActive ? t.color : 'transparent'}; color:${isActive ? '#fff' : t.color}; border:1px solid ${t.color}; border-radius:3px; font-size:10px; font-weight:bold; padding:2px 4px; cursor:pointer; transition: all 0.2s;">${t.name}</button>`;
+ 					html += `<button onmousedown="window.toggleItemTracer('${key}', '${t.color}')" style="background:${isActive ? t.color : 'transparent'}; color:${isActive ? '#fff' : t.color}; border:1px solid ${t.color}; border-radius:3px; font-size:9px; font-weight:bold; padding:1px 3px; cursor:pointer;">${t.name}</button>`;
  				});
  				html += `</div>`;
  			}
