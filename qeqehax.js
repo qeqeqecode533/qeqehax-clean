@@ -156,7 +156,7 @@
  	fastReload: false,
  	customCrosshair: 0,
  	showNameTags: false,
- 	showItems: 0,
+ 	showItems: false,
  	twerk: 0,
  	jumpOffset: 0.12,
  	zoom: 3,
@@ -203,7 +203,9 @@
  	showDirArrow: 0,
  	dirArrowLength: 1.2,
  	showItemNames: true,
- 	showRadar: true
+ 	showRadar: true,
+ 	showRaycastPoints: false,
+ 	markPosition: false
  };
 
  window.globalItemDict = {
@@ -284,10 +286,47 @@
  	return 1;
  }
 
+ window.savedMarks = [];
+
+ window.toggleMark = function(id) {
+ 	let m = window.savedMarks.find(x => x.id === id);
+ 	if (m) m.active = !m.active;
+ };
+ window.toggleLock = function(id) {
+ 	let m = window.savedMarks.find(x => x.id === id);
+ 	if (m) m.isLocked = !m.isLocked;
+ };
+ window.renameMark = function(id) {
+ 	let m = window.savedMarks.find(x => x.id === id);
+ 	if (m) {
+ 		let newName = prompt("Enter new name for this mark:", m.name);
+ 		if (newName && newName.trim() !== "") {
+ 			m.name = newName.trim();
+ 			if (m.sprite) scene.remove(m.sprite);
+ 			m.sprite = makeTextSprite(m.name, "#ff0044");
+ 			m.sprite.layers.set(LAYER_MAIN_ONLY);
+ 			scene.add(m.sprite);
+ 		}
+ 	}
+ };
+ window.deleteMark = function(id) {
+ 	let m = window.savedMarks.find(x => x.id === id);
+ 	if (m && !m.isLocked) {
+ 		if (m.sprite) scene.remove(m.sprite);
+ 		window.savedMarks = window.savedMarks.filter(x => x.id !== id);
+ 	}
+ };
+ window.clearAllMarks = function() {
+ 	let unlockedMarks = window.savedMarks.filter(m => !m.isLocked);
+ 	unlockedMarks.forEach(m => { if (m.sprite) scene.remove(m.sprite); });
+ 	window.savedMarks = window.savedMarks.filter(m => m.isLocked);
+ };
+
  window.setRadarMode = function(mode) {
  	window.radarMode = mode;
  	const btnP = document.getElementById('btn-radar-players');
  	const btnI = document.getElementById('btn-radar-items');
+ 	const btnM = document.getElementById('btn-radar-marks');
  	if (btnP) {
  		btnP.style.background = mode === 'players' ? 'rgba(0, 255, 0, 0.3)' : 'transparent';
  		btnP.style.color = '#00ff00';
@@ -297,6 +336,11 @@
  		btnI.style.background = mode === 'items' ? 'rgba(0, 136, 255, 0.3)' : 'transparent';
  		btnI.style.color = '#0088ff';
  		btnI.style.border = '1px solid #0088ff';
+ 	}
+ 	if (btnM) {
+ 		btnM.style.background = mode === 'marks' ? 'rgba(255, 0, 68, 0.3)' : 'transparent';
+ 		btnM.style.color = '#ff0044';
+ 		btnM.style.border = '1px solid #ff0044';
  	}
  };
 
@@ -463,6 +507,11 @@
  			key: 'multiPoint'
  		},
  		{
+ 			type: 'checkbox',
+ 			label: 'Show Raycast Points',
+ 			key: 'showRaycastPoints'
+ 		},
+ 		{
  			type: 'slider',
  			label: 'Raycast Interval',
  			key: 'raycastInterval',
@@ -602,15 +651,6 @@
  			}
  		},
  		{
- 			type: 'select',
- 			label: 'Show Items',
- 			key: 'showItems',
- 			options: {
- 				Off: 0,
- 				On: 1,
- 			}
- 		},
- 		{
  			type: 'slider',
  			label: 'Arrow Length',
  			key: 'dirArrowLength',
@@ -695,8 +735,18 @@
  		},
  		{
  			type: 'checkbox',
+ 			label: 'Show Items',
+ 			key: 'showItems'
+ 		},
+ 		{
+ 			type: 'checkbox',
  			label: 'Show Item Names',
  			key: 'showItemNames'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Mark Position (U)',
+ 			key: 'markPosition'
  		},
  		{
  			type: 'checkbox',
@@ -1235,6 +1285,8 @@
  // Toggle GUI visibility
  let guiVisible = true;
  document.addEventListener('keydown', (e) => {
+ 	const isInputField = e.target && (e.target.isContentEditable || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement);
+ 	if (isInputField) return;
  	if (e.code === 'ShiftRight') {
  		guiVisible = !guiVisible;
  		guiContainer.style.display = guiVisible ? 'flex' : 'none';
@@ -1397,10 +1449,12 @@ input[type="range"]:hover::-moz-range-thumb {
  		<div style="display: flex; gap: 4px; margin-bottom: 8px;">
  			<button id="btn-radar-players" style="flex: 1; font-size: 10px; font-weight: bold; padding: 4px 0; border: 1px solid #00ff00; background: rgba(0, 255, 0, 0.3); color: #00ff00;">PLAYERS</button>
  			<button id="btn-radar-items" style="flex: 1; font-size: 10px; font-weight: bold; padding: 4px 0; border: 1px solid #0088ff; background: transparent; color: #0088ff;">ITEMS</button>
+ 			<button id="btn-radar-marks" style="flex: 1; font-size: 10px; font-weight: bold; padding: 4px 0; border: 1px solid #ff0044; background: transparent; color: #ff0044;">MARKS</button>
  		</div>
  		<div id="radar-content" style="max-height: 400px; overflow-y: auto; overflow-x: hidden; font-size: 12px; color: #e6f0ff;"></div>`;
  	panel.querySelector('#btn-radar-players').addEventListener('mousedown', () => window.setRadarMode('players'));
  	panel.querySelector('#btn-radar-items').addEventListener('mousedown', () => window.setRadarMode('items'));
+ 	panel.querySelector('#btn-radar-marks').addEventListener('mousedown', () => window.setRadarMode('marks'));
  	guiContainer.appendChild(panel);
  	makeDraggable(panel);
  }
@@ -1445,6 +1499,8 @@ input[type="range"]:hover::-moz-range-thumb {
  // Replace the key bindings event listener (lines 663-693)
  let targetIndex = 0;
  document.addEventListener('keydown', (e) => {
+ 	const isInputField = e.target && (e.target.isContentEditable || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement);
+ 	if (isInputField) return;
  	let configChanged = false;
  	if (e.key === '-' || e.key === '_') {
  		qeqehaxConfig.aimbot = (qeqehaxConfig.aimbot + 1) % 3;
@@ -1505,6 +1561,18 @@ input[type="range"]:hover::-moz-range-thumb {
  			setTimeout(() => {
  				claimAds();
  			}, 100);
+ 		}
+ 	}
+ 	if (e.key === 'u' || e.key === 'U') {
+ 		if (qeqehaxConfig.markPosition && typeof camera !== 'undefined' && camera.position) {
+ 			let pos = camera.position.clone();
+ 			pos.y -= 1;
+ 			let id = Date.now();
+ 			let pointName = `MARK NO. ${window.savedMarks.length + 1}`;
+ 			let sprite = makeTextSprite(pointName, "#ff0044");
+ 			sprite.layers.set(LAYER_MAIN_ONLY);
+ 			scene.add(sprite);
+ 			window.savedMarks.push({ id: id, pos: pos, sprite: sprite, active: true, name: pointName, isLocked: false });
  		}
  	}
  	if (configChanged) {
@@ -1570,6 +1638,8 @@ input[type="range"]:hover::-moz-range-thumb {
  const resetFcKeys = () => { for (const k in fcKeys) fcKeys[k] = false; };
 
  document.addEventListener('keydown', (e) => {
+ 	const isInputField = e.target && (e.target.isContentEditable || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement);
+ 	if (isInputField) return;
  	keysDown.add(e.key.toLowerCase());
  	if ((e.key === 'r' || e.key === 'R') && qeqehaxConfig.fastReload) {
  		setTimeout(() => {
@@ -2050,6 +2120,26 @@ input[type="range"]:hover::-moz-range-thumb {
  line.layers.set(LAYER_MAIN_ONLY);
  scene.add(line);
 
+ // Raycast point visualization
+ const raycastPointGeo = markShared(new THREE.SphereGeometry(0.04, 8, 8));
+ const raycastCenterMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF7F00, depthTest: false, transparent: true, opacity: 0.9 }));
+ const raycastSniperMat = markShared(new THREE.MeshBasicMaterial({ color: 0x00FFFF, depthTest: false, transparent: true, opacity: 0.9 }));
+ const raycastNormalMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF00FF, depthTest: false, transparent: true, opacity: 0.9 }));
+ const raycastCenterPoint = new THREE.Mesh(raycastPointGeo, raycastCenterMat);
+ raycastCenterPoint.frustumCulled = false;
+ raycastCenterPoint.visible = false;
+ raycastCenterPoint.layers.set(LAYER_MAIN_ONLY);
+ scene.add(raycastCenterPoint);
+ const raycastOffsetPoints = [];
+ for (let i = 0; i < 4; i++) {
+ 	const mesh = new THREE.Mesh(raycastPointGeo, raycastNormalMat);
+ 	mesh.frustumCulled = false;
+ 	mesh.visible = false;
+ 	mesh.layers.set(LAYER_MAIN_ONLY);
+ 	scene.add(mesh);
+ 	raycastOffsetPoints.push(mesh);
+ }
+
  const dummyLookAt = new THREE.PerspectiveCamera();
  const myDummy = new THREE.PerspectiveCamera();
 
@@ -2221,7 +2311,8 @@ input[type="range"]:hover::-moz-range-thumb {
  	texture.magFilter = THREE.LinearFilter;
  	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false, depthWrite: false }));
  	sprite.scale.y = 0.025;
- 	sprite.scale.x = sprite.scale.y * canvas.width / canvas.height;
+ 	sprite.initialRatio = canvas.width / canvas.height;
+ 	sprite.scale.x = sprite.scale.y * sprite.initialRatio;
  	return sprite;
  }
 
@@ -3339,6 +3430,9 @@ input[type="range"]:hover::-moz-range-thumb {
  								let behindBlock = false;
  								let totalHits = 0;
  								let wallDepth = 1e9;
+ 								entity._raycastCenter = centerTarget;
+ 								entity._raycastOffsets = null;
+ 								entity._raycastIsSniper = qeqehaxConfig.gunDelay == 2;
  								for (const chunk of chunks) {
  									chunk.material.side = THREE.DoubleSide;
  									if (raycaster.ray.intersectsBox(chunk.box)) {
@@ -3362,6 +3456,7 @@ input[type="range"]:hover::-moz-range-thumb {
  										new THREE.Vector3(target.x - off, target.y, target.z + off),
  										new THREE.Vector3(target.x - off, target.y, target.z - off),
  									];
+ 									entity._raycastOffsets = offsets;
  									const isLowestAngle = angleDifference <= lowestAngle + 0.01;
  									const shouldTryHarder = isLowestAngle || entity.enemyIndex === indexToCheck;
  									if (shouldTryHarder || (totalHits <= 2 + (totalHits % 2) && wallDepth <= 0.45)) {
@@ -3584,6 +3679,26 @@ input[type="range"]:hover::-moz-range-thumb {
  	// Always update realRot with the current camera rotation (recoil included)
 
  	const aimbotActive = qeqehaxConfig.aimbot && shouldAimbot && aimbotTarget.target;
+
+ 	// Raycast point visualization
+ 	raycastCenterPoint.visible = false;
+ 	for (let i = 0; i < 4; i++) raycastOffsetPoints[i].visible = false;
+ 	if (qeqehaxConfig.showRaycastPoints && aimbotTarget.entity) {
+ 		const ent = aimbotTarget.entity;
+ 		if (ent._raycastCenter) {
+ 			raycastCenterPoint.position.copy(ent._raycastCenter);
+ 			raycastCenterPoint.visible = true;
+ 		}
+ 		if (ent._raycastOffsets) {
+ 			const mat = ent._raycastIsSniper ? raycastSniperMat : raycastNormalMat;
+ 			for (let i = 0; i < 4; i++) {
+ 				raycastOffsetPoints[i].position.copy(ent._raycastOffsets[i]);
+ 				raycastOffsetPoints[i].material = mat;
+ 				raycastOffsetPoints[i].visible = true;
+ 			}
+ 		}
+ 	}
+
  	let realRot = xyz2YawPitch(worldCamera);
 
  	if (aimbotActive) {
@@ -3724,10 +3839,38 @@ input[type="range"]:hover::-moz-range-thumb {
  		lineColorBuffer[ci+4] = 1; lineColorBuffer[ci+5] = 1; lineColorBuffer[ci+6] = 0; lineColorBuffer[ci+7] = 0.8;
  		lineVertexCount += 2;
  	}
+ 	// Marker rendering — position sprites and draw tracer lines
+ 	if (!qeqehaxConfig.markPosition && window.savedMarks.length > 0) {
+ 		window.savedMarks.forEach(m => { if (m.sprite) m.sprite.visible = false; });
+ 	}
+ 	if (qeqehaxConfig.markPosition && window.savedMarks.length > 0) {
+ 		window.savedMarks.forEach(m => {
+ 			if (m.sprite) {
+ 				m.sprite.visible = m.active;
+ 				if (m.active) {
+ 					m.sprite.position.copy(m.pos);
+ 					m.sprite.position.y += 1.5;
+ 					let distToMark = camera.position.distanceTo(m.pos);
+ 					let finalScale = distToMark * 0.05;
+ 					if (finalScale < 0.8) finalScale = 0.8;
+ 					m.sprite.scale.set(finalScale * (m.sprite.initialRatio || 1), finalScale, 1);
+ 				}
+ 			}
+ 			if (m.active && lineVertexCount + 2 <= MAX_TRACER_LINES * 2) {
+ 				const pi = lineVertexCount * 3, ci = lineVertexCount * 4;
+ 				linePositionBuffer[pi] = lineOrigin.x; linePositionBuffer[pi+1] = lineOrigin.y; linePositionBuffer[pi+2] = lineOrigin.z;
+ 				linePositionBuffer[pi+3] = m.pos.x; linePositionBuffer[pi+4] = m.pos.y; linePositionBuffer[pi+5] = m.pos.z;
+ 				lineColorBuffer[ci] = 1; lineColorBuffer[ci+1] = 0; lineColorBuffer[ci+2] = 0.27; lineColorBuffer[ci+3] = 0.8;
+ 				lineColorBuffer[ci+4] = 1; lineColorBuffer[ci+5] = 0; lineColorBuffer[ci+6] = 0.27; lineColorBuffer[ci+7] = 0.8;
+ 				lineVertexCount += 2;
+ 			}
+ 		});
+ 	}
+
  	line.geometry.attributes.position.needsUpdate = true;
  	line.geometry.attributes.color.needsUpdate = true;
  	line.geometry.setDrawRange(0, lineVertexCount);
- 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0;
+ 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0 || (qeqehaxConfig.markPosition && window.savedMarks.some(m => m.active));
 
  	renderer.render(scene, camera);
 
@@ -3906,6 +4049,32 @@ input[type="range"]:hover::-moz-range-thumb {
  				html += `</div>`;
  			}
  			html += `</div>`;
+ 		}
+ 	} else if (window.radarMode === 'marks') {
+ 		html += `<div style="margin-bottom: 8px; width: 100%;">
+ 			<button onclick="window.clearAllMarks()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0;">CLEAR ALL MARKS</button>
+ 		</div>`;
+ 		if (window.savedMarks.length === 0) {
+ 			html += '<div style="color:#ffcc00; font-size:11px; text-align:center; padding: 8px;">No marks yet... (Press U in-game)</div>';
+ 		} else {
+ 			window.savedMarks.forEach(m => {
+ 				const dist = typeof camera !== 'undefined' ? Math.round(camera.position.distanceTo(m.pos)) : 0;
+ 				const btnEye = m.active ? "ON" : "OFF";
+ 				const eyeColor = m.active ? "#ff0044" : "#555";
+ 				const opacity = m.active ? "1" : "0.5";
+ 				const btnLock = m.isLocked ? "LK" : "UL";
+ 				const lockColor = m.isLocked ? "#ffaa00" : "#555";
+ 				const deleteCursor = m.isLocked ? "not-allowed" : "pointer";
+ 				const deleteOpacity = m.isLocked ? "0.3" : "1";
+ 				html += `<div class="radar-row" style="display: flex; align-items: center; width: 100%; opacity: ${opacity};">
+ 					<button onmousedown="window.toggleMark(${m.id})" style="margin-right: 3px; background: ${eyeColor}; color: white; border: 1px solid #ff0044; border-radius: 4px; width: 24px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">${btnEye}</button>
+ 					<button onmousedown="window.toggleLock(${m.id})" style="margin-right: 3px; background: ${lockColor}; color: white; border: 1px solid #ffaa00; border-radius: 4px; width: 24px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">${btnLock}</button>
+ 					<button onmousedown="window.renameMark(${m.id})" style="margin-right: 3px; background: #3498db; color: white; border: 1px solid #2980b9; border-radius: 4px; width: 24px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">RN</button>
+ 					<button onmousedown="window.deleteMark(${m.id})" style="margin-right: 6px; background: #222; color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; width: 24px; height: 20px; cursor: ${deleteCursor}; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center; opacity: ${deleteOpacity};">DEL</button>
+ 					<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; color:#ff0044; font-size:11px;">${m.name}</span>
+ 					<span class="dist-text">${dist}m</span>
+ 				</div>`;
+ 			});
  		}
  	}
  	content.innerHTML = html;
