@@ -1537,8 +1537,14 @@ input[type="range"]:hover::-moz-range-thumb {
  		configChanged = true;
  	}
  	if (e.key === 'ArrowDown') {
+ 		const wasOff = qeqehaxConfig.freecam === 0;
  		qeqehaxConfig.freecam = (qeqehaxConfig.freecam + 1) % 3;
  		resetFcKeys();
+ 		if (qeqehaxConfig.freecam) {
+ 			['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft'].forEach(code => {
+ 				document.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+ 			});
+ 		}
  		configChanged = true;
  	}
  	if (e.key === '|' || e.key === '\\') {
@@ -2716,6 +2722,8 @@ input[type="range"]:hover::-moz-range-thumb {
 
         const yaw = Math.atan2(fx, -fz);
  				ghostGroup.rotation.set(0, -yaw, 0);
+ 				const pitch = selfRot._x;
+ 				viewArrow.setDirection(new THREE.Vector3(0, Math.sin(pitch), -Math.cos(pitch)).normalize());
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
