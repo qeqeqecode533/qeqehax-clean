@@ -3057,8 +3057,8 @@ input[type="range"]:hover::-moz-range-thumb {
  				const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
  				const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
  				let multiplier = entity.ennemy ? 0.02 : 0.05;
- 				let finalScale = dist * multiplier;
- 				if (finalScale < 0.3) finalScale = 0.3;
+ 				let finalScale = dist * multiplier * 0.7;
+ 				if (finalScale < 0.21) finalScale = 0.21;
  				nameSprite.scale.set(finalScale * nameSprite.initialRatio, finalScale, 1);
  			} else {
  				if (entity.myObject3D.nameSprite) {
