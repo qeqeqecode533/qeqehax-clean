@@ -200,6 +200,8 @@
  	friendColor: '#0000ff',
  	guiColor: '#000040',
  	heldItemEsp: false,
+ 	showDirArrow: 0,
+ 	dirArrowLength: 1.2,
  	showItemNames: true,
  	showRadar: true
  };
@@ -657,6 +659,24 @@
  			type: 'checkbox',
  			label: 'Held Item ESP',
  			key: 'heldItemEsp'
+ 		},
+ 		{
+ 			type: 'select',
+ 			label: 'Show Dir Arrow',
+ 			key: 'showDirArrow',
+ 			options: {
+ 				Off: 0,
+ 				Enemies: 1,
+ 				All: 2
+ 			}
+ 		},
+ 		{
+ 			type: 'slider',
+ 			label: 'Arrow Length',
+ 			key: 'dirArrowLength',
+ 			min: 0.5,
+ 			max: 3,
+ 			step: 0.1
  		},
  		{
  			type: 'checkbox',
@@ -2170,8 +2190,9 @@ input[type="range"]:hover::-moz-range-thumb {
  	const texture = new THREE.CanvasTexture(canvas);
  	texture.minFilter = THREE.LinearFilter;
  	texture.magFilter = THREE.LinearFilter;
- 	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false }));
- 	sprite.initialRatio = canvas.width / canvas.height;
+ 	const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false, depthWrite: false }));
+ 	sprite.scale.y = 0.025;
+ 	sprite.scale.x = sprite.scale.y * canvas.width / canvas.height;
  	return sprite;
  }
 
@@ -2943,6 +2964,15 @@ input[type="range"]:hover::-moz-range-thumb {
  			triggerMesh.position.y = 0.625;
  			entity.myObject3D.add(triggerMesh);
  			entity.myObject3D.triggerMesh = triggerMesh;
+ 			const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
+ 			const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.4, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
+ 			dirArrow.line.material.depthTest = false;
+ 			dirArrow.cone.material.depthTest = false;
+ 			dirArrow.line.frustumCulled = false;
+ 			dirArrow.cone.frustumCulled = false;
+ 			dirArrow.visible = false;
+ 			entity.myObject3D.add(dirArrow);
+ 			entity.myObject3D.dirArrow = dirArrow;
  			const dir = new THREE.Vector3(0, 0, -1);
  			const origin = new THREE.Vector3(0, 1, 0);
  			const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, entity.ennemy ? colors.ennemy : colors.player, 0.5, .4);
@@ -3029,14 +3059,6 @@ input[type="range"]:hover::-moz-range-thumb {
  				const nameSprite = entity.myObject3D.nameSprite;
  				nameSprite.visible = true;
  				nameSprite.position.y = isSneak ? 1.4 : 1.8;
- 				let baseScale = entity.ennemy ? 5 : 2;
- 				const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
- 				const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
-        const factor = 0.5;
- 				let multiplier = entity.ennemy ? 0.02 : 0.05;
- 				let finalScale = dist * multiplier * factor;
- 				if (finalScale < 0.3 * factor) finalScale = 0.3 * factor;
- 				nameSprite.scale.set(finalScale * nameSprite.initialRatio, finalScale, 1);
  			} else {
  				if (entity.myObject3D.nameSprite) {
  					entity.myObject3D.nameSprite.visible = false;
@@ -3163,6 +3185,22 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !qeqehaxConfig.heldItemEsp;
  			entity.myObject3D.triggerMesh.visible = debug;
+ 			if (entity.myObject3D.dirArrow) {
+ 				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
+ 				entity.myObject3D.dirArrow.visible = showArrow;
+ 				if (showArrow) {
+ 					const boneRot = skinnedMesh.skeleton.bones[5].rotation;
+ 					const sx = Math.sin(boneRot._x), cx = Math.cos(boneRot._x);
+ 					const sy = Math.sin(boneRot._y), cy = Math.cos(boneRot._y);
+ 					const sz = Math.sin(boneRot._z), cz = Math.cos(boneRot._z);
+ 					const fx = -(sy * cx * cz + sx * sz);
+ 					const fz = -(cy * cx);
+ 					const forward = new THREE.Vector3(fx, 0, fz).normalize();
+ 					entity.myObject3D.dirArrow.setDirection(forward);
+ 					entity.myObject3D.dirArrow.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
+ 					entity.myObject3D.dirArrow.position.y = isSneak ? 1.0 : 1.4;
+ 				}
+ 			}
 
  			setTransform(entity.myObject3D, entity, false);
 
