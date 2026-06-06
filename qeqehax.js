@@ -2730,8 +2730,9 @@ input[type="range"]:hover::-moz-range-thumb {
 
         const yaw = Math.atan2(fx, -fz);
  				ghostGroup.rotation.set(0, -yaw, 0);
- 				const ghostCamRot = xyz2YawPitch(worldCamera);
- 				viewArrow.setDirection(new THREE.Vector3(0, Math.sin(ghostCamRot.pitch), -Math.cos(ghostCamRot.pitch)).normalize());
+ 				const camWorldDir = new THREE.Vector3();
+ 				worldCamera.getWorldDirection(camWorldDir);
+ 				viewArrow.setDirection(camWorldDir.applyQuaternion(ghostGroup.quaternion.clone().invert()));
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
