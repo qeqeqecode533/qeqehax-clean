@@ -202,8 +202,9 @@
  	blockColor: '#bf00ff',
  	itemColor: '#ff7f00',
  	guiColor: '#000040',
- 	weaponEsp: false,
- 	nameScaling: true
+ 	heldItemEsp: false,
+ 	showItemNames: true,
+ 	showRadar: true
  };
 
  window.globalItemDict = {
@@ -251,6 +252,11 @@
  const aimbotPriority2 = [7598, 7173, 4903, 6747, 8666];
  const unarmedSizes = [3138, 3600, 3362, 2728, 0];
 
+ window.playerMap = new Map();
+ window.nearbyItemCounts = new Map();
+ window.radarMode = 'players';
+ window.tracedItemKeys = new Set();
+
  function resolveWeaponName(totalHeldSize) {
  	if (unarmedSizes.includes(totalHeldSize)) return "UNARMED";
  	const sizeStr = totalHeldSize.toString();
@@ -276,6 +282,82 @@
  	}
  	return 1;
  }
+
+ // Radar Panel
+ if (!document.getElementById('side-player-list')) {
+ 	const listUI = document.createElement('div');
+ 	listUI.id = 'side-player-list';
+ 	listUI.style = `
+ 		position: fixed; top: 230px; left: 0px; width: 300px;
+ 		background: rgba(0, 0, 0, 0.85);
+ 		border-left: 5px solid #00ff00;
+ 		color: white;
+ 		font-family: 'Segoe UI', sans-serif;
+ 		font-size: 16px;
+ 		z-index: 10001; padding: 15px; border-radius: 0 10px 10px 0;
+ 		pointer-events: none;
+ 		box-shadow: 8px 8px 20px rgba(0,0,0,0.6);
+ 		transition: border-left-color 0.2s ease;
+ 	`;
+ 	const radarStyle = document.createElement("style");
+ 	radarStyle.innerText = `
+ 		.radar-row {
+ 			display: flex; align-items: center; margin-bottom: 8px; transition: all 0.2s; padding: 2px 5px; border-radius: 4px;
+ 		}
+ 		.dist-text {
+ 			margin-left: auto; color: #00ffff !important; font-size: 13px; font-weight: bold; opacity: 1 !important; text-shadow: 1px 1px 2px #000;
+ 		}
+ 		#list-content::-webkit-scrollbar { width: 4px; }
+ 		#list-content.tab-players::-webkit-scrollbar-thumb { background: #00ff00; border-radius: 4px; }
+ 		#list-content.tab-items::-webkit-scrollbar-thumb { background: #0088ff; border-radius: 4px; }
+ 	`;
+ 	document.head.appendChild(radarStyle);
+ 	listUI.innerHTML = `
+ 		<div id="radar-header" style="color:#00ff00; font-weight:bold; margin-bottom:8px; border-bottom:1px solid #00ff00; padding-bottom:5px; font-size:12px; letter-spacing:1px; text-transform: uppercase; transition: all 0.2s ease;">
+ 			RADAR (<span id="radar-count" style="color: #00ff00; transition: color 0.2s ease;">0</span>)
+ 		</div>
+ 		<div style="display: flex; gap: 5px; margin-bottom: 10px; pointer-events: auto;">
+ 			<button id="btn-radar-players" onclick="window.setRadarMode('players')" style="flex:1; background: #00ff00; color: black; border: 1px solid #00ff00; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0; transition: all 0.2s ease;">PLAYERS</button>
+ 			<button id="btn-radar-items" onclick="window.setRadarMode('items')" style="flex:1; background: transparent; color: #0088ff; border: 1px solid #0088ff; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0; transition: all 0.2s ease;">ITEMS</button>
+ 		</div>
+ 		<div id="list-content" class="tab-players" style="pointer-events: auto; max-height: calc(100vh - 380px); overflow-y: auto; overflow-x: hidden; padding-right: 2px;"></div>
+ 	`;
+ 	document.body.appendChild(listUI);
+ }
+
+ window.setRadarMode = function(mode) {
+ 	window.radarMode = mode;
+ 	const btnP = document.getElementById('btn-radar-players');
+ 	const btnI = document.getElementById('btn-radar-items');
+ 	const listUI = document.getElementById('side-player-list');
+ 	const header = document.getElementById('radar-header');
+ 	const count = document.getElementById('radar-count');
+ 	const contentBox = document.getElementById('list-content');
+ 	btnP.style.background = 'transparent'; btnP.style.color = '#00ff00';
+ 	btnI.style.background = 'transparent'; btnI.style.color = '#0088ff';
+ 	if (mode === 'players') {
+ 		btnP.style.background = '#00ff00'; btnP.style.color = 'black';
+ 		listUI.style.borderLeftColor = '#00ff00'; header.style.color = '#00ff00'; count.style.color = '#00ff00'; header.style.borderBottomColor = '#00ff00';
+ 		if (contentBox) contentBox.className = 'tab-players';
+ 	} else if (mode === 'items') {
+ 		btnI.style.background = '#0088ff'; btnI.style.color = 'white';
+ 		listUI.style.borderLeftColor = '#0088ff'; header.style.color = '#0088ff'; count.style.color = '#0088ff'; header.style.borderBottomColor = '#0088ff';
+ 		if (contentBox) contentBox.className = 'tab-items';
+ 	}
+ };
+
+ window.toggleItemTracer = function(key, tierColor) {
+ 	let filterKey = tierColor ? `${key}_${tierColor}` : key;
+ 	if (window.tracedItemKeys.has(filterKey)) {
+ 		window.tracedItemKeys.delete(filterKey);
+ 	} else {
+ 		window.tracedItemKeys.add(filterKey);
+ 	}
+ };
+
+ window.resetTracers = function() {
+ 	window.tracedItemKeys.clear();
+ };
 
  // Categories and their controls
  const categories = {
@@ -480,7 +562,7 @@
  			step: 5
  		},
  	],
- 	Chams: [{
+ 	Render: [{
  			type: 'select',
  			label: 'Show Players',
  			key: 'showPlayer',
@@ -636,13 +718,8 @@
  		},
  		{
  			type: 'checkbox',
- 			label: 'Weapon ESP',
- 			key: 'weaponEsp'
- 		},
- 		{
- 			type: 'checkbox',
- 			label: 'Name Scaling',
- 			key: 'nameScaling'
+ 			label: 'Held Item ESP',
+ 			key: 'heldItemEsp'
  		},
  		{
  			type: 'checkbox',
@@ -658,6 +735,16 @@
  			type: 'checkbox',
  			label: 'Show Dungeon Blocks',
  			key: 'dungeonBlockEsp'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Show Item Names',
+ 			key: 'showItemNames'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Show Radar',
+ 			key: 'showRadar'
  		},
  	],
  	Tools: [{
@@ -1986,6 +2073,8 @@ input[type="range"]:hover::-moz-range-thumb {
  const boxGeometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
  const box2dGeometry = new THREE.PlaneGeometry(1, 1);
  const box2dEdge = new THREE.EdgesGeometry(box2dGeometry);
+ const glassBoxGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+ const glassEdgesGeo = new THREE.EdgesGeometry(glassBoxGeo);
 
  const lineGeometry = new THREE.BufferGeometry();
  const lineMaterial = new THREE.LineBasicMaterial({
@@ -2390,6 +2479,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  function animate(time) {
   qeqehaxConfig.hideViewModel = !qeqehaxConfig.hideViewModel; // For testing
+ 	window.nearbyItemCounts.clear();
  	const targetCheckInterval = qeqehaxConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
  	fpsCounter.frameCount++;
@@ -2904,6 +2994,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  		if (typeof entity.visible === 'boolean' && !entity.visible) {
  			entity.myObject3D.visible = false;
+ 			if (entity.itemBox) entity.itemBox.visible = false;
  			entity.alive = false;
  			return;
  		} else {
@@ -2913,25 +3004,18 @@ input[type="range"]:hover::-moz-range-thumb {
     if (!entity.hash) entity.hash = entityKey(entity);
  		entity.loaded = true;
  		entity.distance = getDist(selfPos, entity.position);
- 		if (isItem(entity) && ((qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 2) || itemLimit <= 0)) {
- 			entity.logged = false;
+ 		if (isItem(entity) && (qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 2)) {
+ 			if (entity.itemBox) { entity.itemBox.visible = false; if (entity.itemNameSprite) entity.itemNameSprite.visible = false; }
  			return;
  		}
  		if (isBlock(entity) && ((qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 1) || itemLimit <= 0)) {
  			entity.logged = false;
  			return;
  		}
- 		if (itemLimit > 0 && (!entity.logged)) {
+ 		if (!entity.logged) {
  			entity.logged = true;
  			if (isItem(entity)) {
  				entity.isItem = true;
- 				const itemBox = new THREE.LineSegments(edgesGeometry, outlineMats.item);
- 				itemBox.scale.set(0.15, 0.15, 0.15);
- 				itemBox.frustumCulled = false;
- 				entity.myObject3D.add(itemBox);
- 				entity.myObject3D.itemBox = itemBox;
- 				setTransform(entity.myObject3D, entity, false);
- 				scene.add(entity.myObject3D);
  			} else if (isBlock(entity)) {
  				entity.isBlock = true;
  				const blockBox = new THREE.LineSegments(edgesGeometry, outlineMats.block);
@@ -3038,11 +3122,10 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.weaponPriority = getWeaponPriority(totalHeldSize);
  			const weaponName = resolveWeaponName(totalHeldSize);
 
- 			let shouldShowWeaponEsp = (entity.ennemy && qeqehaxConfig.weaponEsp) || (!entity.ennemy && qeqehaxConfig.showNameTags);
- 			if (shouldShowWeaponEsp) {
+ 			if (qeqehaxConfig.heldItemEsp) {
  				let fullTextString = "";
  				if (entity.ennemy) {
- 					fullTextString = `HOLDING [${weaponName}]`;
+ 					fullTextString = `[${weaponName}]`;
  				} else {
  					let pName = entity.playerName ? entity.playerName : "TEAMMATE";
  					fullTextString = `${pName} | [${weaponName}]`;
@@ -3060,14 +3143,11 @@ input[type="range"]:hover::-moz-range-thumb {
  				nameSprite.visible = true;
  				nameSprite.position.y = isSneak ? 2.0 : 2.8;
  				let baseScale = entity.ennemy ? 5.0 : 2.0;
- 				let finalScale = baseScale;
- 				if (qeqehaxConfig.nameScaling) {
- 					const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
- 					const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
- 					let multiplier = entity.ennemy ? 0.02 : 0.05;
- 					finalScale = dist * multiplier;
- 					if (finalScale < 0.3) finalScale = 0.3;
- 				}
+ 				const activeCameraPos = qeqehaxConfig.freecam ? clientCamera.position : camera.position;
+ 				const dist = entity.myObject3D.position.distanceTo(activeCameraPos);
+ 				let multiplier = entity.ennemy ? 0.02 : 0.05;
+ 				let finalScale = dist * multiplier;
+ 				if (finalScale < 0.3) finalScale = 0.3;
  				nameSprite.scale.set(finalScale * nameSprite.initialRatio, finalScale, 1);
  			} else {
  				if (entity.myObject3D.nameSprite) {
@@ -3193,10 +3273,35 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.outline.visible = qeqehaxConfig.showOutline === 2 || (qeqehaxConfig.showOutline === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.playerWireframe.visible = qeqehaxConfig.showWireframe === 2 || (qeqehaxConfig.showWireframe === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
- 			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !entity.myObject3D.nameSprite;
+ 			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !qeqehaxConfig.heldItemEsp;
  			entity.myObject3D.triggerMesh.visible = debug;
 
  			setTransform(entity.myObject3D, entity, false);
+
+ 			if (entity.playerName) {
+ 				const pDist = Math.round(camera.position.distanceTo(entity.myObject3D.position));
+ 				let playerColor = entity.ennemy ? "#ff4444" : "#44ff44";
+ 				if (entity.friend) playerColor = "#4444ff";
+ 				let playerArrow = "•";
+ 				try {
+ 					const dirX = entity.myObject3D.position.x - camera.position.x;
+ 					const dirZ = entity.myObject3D.position.z - camera.position.z;
+ 					const camDir = new THREE.Vector3();
+ 					camera.getWorldDirection(camDir);
+ 					let angle = Math.atan2(dirX, dirZ) - Math.atan2(camDir.x, camDir.z);
+ 					let deg = angle * (180 / Math.PI);
+ 					if (deg < 0) deg += 360;
+ 					if (deg > 337.5 || deg <= 22.5) playerArrow = "↑";
+ 					else if (deg > 22.5 && deg <= 67.5) playerArrow = "↗";
+ 					else if (deg > 67.5 && deg <= 112.5) playerArrow = "→";
+ 					else if (deg > 112.5 && deg <= 157.5) playerArrow = "↘";
+ 					else if (deg > 157.5 && deg <= 202.5) playerArrow = "↓";
+ 					else if (deg > 202.5 && deg <= 247.5) playerArrow = "↙";
+ 					else if (deg > 247.5 && deg <= 292.5) playerArrow = "←";
+ 					else if (deg > 292.5 && deg <= 337.5) playerArrow = "↖";
+ 				} catch(err) {}
+ 				window.playerMap.set(entity.playerName, { dist: pDist, color: playerColor, arrow: playerArrow });
+ 			}
 
  			const pos = entity.myObject3D.position.clone();
  			if (qeqehaxConfig.prediction > 0) {
@@ -3330,7 +3435,158 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			}
  			entity.lastPosition = entity.myObject3D.position.clone();
- 		} else if ((entity.isItem || entity.isBlock) && qeqehaxConfig.showItems != 0 && itemLimit > 0) {
+ 		} else if (entity.isItem && (qeqehaxConfig.showItems === 1 || qeqehaxConfig.showItems === 3) && itemLimit > 0) {
+ 			itemLimit--;
+ 			if (!entity.itemBox) {
+ 				const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, depthTest: false });
+ 				const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2, transparent: true, opacity: 0.9, depthTest: false });
+ 				entity.itemBox = new THREE.Mesh(glassBoxGeo, innerMat);
+ 				entity.itemBox.frustumCulled = false;
+ 				const edges = new THREE.LineSegments(glassEdgesGeo, edgeMat);
+ 				edges.frustumCulled = false;
+ 				entity.itemBox.add(edges);
+ 				scene.add(entity.itemBox);
+ 				entity.lastTag = "";
+ 			}
+ 			let voxelCount = 0;
+ 			let itemColor = "";
+ 			let lightColor = "";
+ 			const toHex = (c) => {
+ 				let val = Math.max(0, Math.min(1, c));
+ 				return Math.round(val * 255).toString(16).padStart(2, '0');
+ 			};
+ 			try {
+ 				const scanItem = (obj) => {
+ 					if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 						const vCount = obj.geometry.attributes.position.count;
+ 						if (vCount > 10) {
+ 							voxelCount += vCount;
+ 							if (!itemColor && obj.geometry.attributes.color) {
+ 								const cArr = obj.geometry.attributes.color.array;
+ 								if (cArr.length >= 3) {
+ 									let r = cArr[0], g = cArr[1], b = cArr[2];
+ 									if (r > 1 || g > 1 || b > 1) { r /= 255; g /= 255; b /= 255; }
+ 									itemColor = "#" + toHex(r) + toHex(g) + toHex(b);
+ 								}
+ 							} else if (!itemColor && obj.material && obj.material.color && !obj.material.map) {
+ 								itemColor = "#" + obj.material.color.getHexString();
+ 							}
+ 						} else if (vCount <= 10) {
+ 							if (obj.material && obj.material.color) {
+ 								lightColor = "#" + obj.material.color.getHexString();
+ 							}
+ 						}
+ 					}
+ 					if (obj.isLight && obj.color) {
+ 						lightColor = "#" + obj.color.getHexString();
+ 					}
+ 					if (obj.type === 'Sprite' && obj.material && obj.material.color) {
+ 						lightColor = "#" + obj.material.color.getHexString();
+ 					}
+ 					if (obj[childrenKey] && obj[childrenKey].length > 0) {
+ 						for (const sub of obj[childrenKey]) scanItem(sub);
+ 					}
+ 				};
+ 				for (const child of entity[childrenKey]) scanItem(child);
+ 			} catch(e) {}
+ 			if (!itemColor) itemColor = "#ffffff";
+ 			if (!lightColor) lightColor = "#000000";
+ 			const lookupKeyExact = voxelCount + "_" + itemColor;
+ 			const lookupKeyVoxel = voxelCount.toString();
+ 			let targetStr = "#ffffff";
+ 			let baseName = "Loading...";
+ 			let isKnownItem = false;
+ 			let foundKey = null;
+ 			if (window.globalItemDict[lookupKeyExact]) {
+ 				foundKey = lookupKeyExact;
+ 			} else if (window.globalItemDict[lookupKeyVoxel]) {
+ 				foundKey = lookupKeyVoxel;
+ 			}
+ 			if (voxelCount === 0) {
+ 				baseName = "Loading...";
+ 				targetStr = "#aaaaaa";
+ 				isKnownItem = true;
+ 			} else if (foundKey) {
+ 				let foundItem = window.globalItemDict[foundKey];
+ 				baseName = foundItem.name;
+ 				isKnownItem = true;
+ 				if (foundItem.useLightColor) {
+ 					targetStr = (lightColor !== "#000000") ? lightColor : "#ffffff";
+ 				} else {
+ 					targetStr = foundItem.str;
+ 				}
+ 				window.nearbyItemCounts.set(foundKey, (window.nearbyItemCounts.get(foundKey) || 0) + 1);
+ 			} else {
+ 				isKnownItem = false;
+ 				targetStr = (lightColor !== "#000000") ? lightColor : "#ffffff";
+ 				if (voxelCount < 30) { baseName = "New Ammo"; targetStr = "#00ffff"; }
+ 				else if (voxelCount >= 30 && voxelCount < 150) { baseName = "New Item"; }
+ 				else if (voxelCount >= 150 && voxelCount < 5000) { baseName = "New Weapon"; }
+ 				else { baseName = "New Big Item"; }
+ 			}
+ 			let targetHex = parseInt(targetStr.replace("#", ""), 16) || 0xffffff;
+ 			let displayName = isKnownItem ? baseName : `${baseName} [V:${voxelCount} | C:${itemColor} | L:${lightColor}]`;
+ 			entity.itemBox.material.color.setHex(targetHex);
+ 			entity.itemBox.children[0].material.color.setHex(targetHex);
+ 			const currentTag = targetStr + displayName;
+ 			if (qeqehaxConfig.showItemNames && entity.lastTag !== currentTag) {
+ 				if (entity.itemNameSprite) entity.itemBox.remove(entity.itemNameSprite);
+ 				const canvas = document.createElement('canvas');
+ 				const ctx = canvas.getContext('2d');
+ 				ctx.font = "Bold 70px Arial";
+ 				const metrics = ctx.measureText(displayName);
+ 				canvas.width = metrics.width + 40;
+ 				canvas.height = 100;
+ 				ctx.font = "Bold 70px Arial";
+ 				ctx.textBaseline = "middle";
+ 				ctx.textAlign = "center";
+ 				ctx.lineWidth = 6;
+ 				ctx.strokeStyle = "black";
+ 				ctx.strokeText(displayName, canvas.width / 2, canvas.height / 2);
+ 				ctx.fillStyle = targetStr;
+ 				ctx.fillText(displayName, canvas.width / 2, canvas.height / 2);
+ 				const tex = new THREE.CanvasTexture(canvas);
+ 				const newSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+ 				const textScale = 0.2;
+ 				newSprite.scale.set(textScale * (canvas.width / canvas.height), textScale, 1);
+ 				newSprite.position.y = 0.4;
+ 				entity.itemBox.add(newSprite);
+ 				entity.itemNameSprite = newSprite;
+ 				entity.lastTag = currentTag;
+ 			}
+ 			if (!qeqehaxConfig.showItemNames && entity.itemNameSprite) {
+ 				entity.itemBox.remove(entity.itemNameSprite);
+ 				entity.itemNameSprite = null;
+ 				entity.lastTag = "";
+ 			}
+ 			setTransform(entity.itemBox, entity, false);
+ 			entity.itemBox.visible = true;
+ 			let shouldTrace = false;
+ 			if (foundKey && voxelCount !== 0) {
+ 				if (window.tracedItemKeys.has(foundKey)) {
+ 					shouldTrace = true;
+ 				} else {
+ 					let tHex = targetStr.toLowerCase();
+ 					let uiColor = tHex;
+ 					if (tHex === '#00ff00' || tHex === '#2ecc71') uiColor = '#2ecc71';
+ 					else if (tHex === '#0088ff' || tHex === '#3498db' || tHex === '#0000ff' || tHex === '#00ffff') uiColor = '#3498db';
+ 					else if (tHex === '#aa00ff' || tHex === '#9b59b6' || tHex === '#ff00ff') uiColor = '#9b59b6';
+ 					else if (tHex === '#ffaa00' || tHex === '#f1c40f' || tHex === '#ffff00') uiColor = '#f1c40f';
+ 					else if (tHex !== '#ffffff' && tHex !== '#aaaaaa') uiColor = '#ff0000';
+ 					if (window.tracedItemKeys.has(`${foundKey}_${uiColor}`)) {
+ 						shouldTrace = true;
+ 					}
+ 				}
+ 			}
+ 			if (shouldTrace) {
+ 				let r = (targetHex >> 16 & 255) / 255;
+ 				let g = (targetHex >> 8 & 255) / 255;
+ 				let b = (targetHex & 255) / 255;
+ 				linePositions.push(lineOrigin.x, lineOrigin.y, lineOrigin.z);
+ 				linePositions.push(entity.itemBox.position.x, entity.itemBox.position.y, entity.itemBox.position.z);
+ 				colorArray.push(r, g, b, 0.8, r, g, b, 0.8);
+ 			}
+ 		} else if (entity.isBlock && qeqehaxConfig.showItems != 0 && itemLimit > 0) {
  			itemLimit--;
  			entity.myObject3D.visible = true;
  			entity.myObject3D.itemBox.visible = true;
@@ -3494,7 +3750,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  	line.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colorArray, 4));
  	line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
- 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers);
+ 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0;
 
  	renderer.render(scene, camera);
 
@@ -3509,6 +3765,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.playerMiniMap.visible = true;
  			entity.myObject3D.playerMiniMap.scale.set(scale, 1, scale);
  		}
+ 		if (entity.itemBox) entity.itemBox.visible = false;
  	});
  	if (worldCamera) {
  		line.visible = false;
@@ -3612,6 +3869,82 @@ input[type="range"]:hover::-moz-range-thumb {
  		}, 500);
  	}
  }, 5000);
+
+ // Radar update interval
+ setInterval(() => {
+ 	const radarContainer = document.getElementById('side-player-list');
+ 	if (!radarContainer) return;
+ 	if (!qeqehaxConfig.showRadar) { radarContainer.style.display = 'none'; return; } else { radarContainer.style.display = 'block'; }
+ 	const content = document.getElementById('list-content');
+ 	const countElement = document.getElementById('radar-count');
+ 	if (!content || !countElement) return;
+ 	let html = '';
+ 	if (window.radarMode === 'players') {
+ 		countElement.innerText = window.playerMap ? window.playerMap.size : 0;
+ 		if (!window.playerMap || window.playerMap.size === 0) {
+ 			html = '<div style="color:#ffcc00; font-size:12px; font-weight:bold; text-align:center; padding: 10px;">NO ONE IN SIGHT...</div>';
+ 		} else {
+ 			const sortedPlayers = Array.from(window.playerMap.entries()).map(([name, data]) => ({ name, ...data })).sort((a, b) => a.dist - b.dist);
+ 			sortedPlayers.forEach(p => {
+ 				html += `
+ 					<div class="radar-row" style="color:${p.color}; text-shadow: 1px 1px 1px #000;">
+ 						<span style="width:25px; text-align:center; font-size:18px; margin-right:5px; flex-shrink:0;">${p.arrow || "•"}</span>
+ 						<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:900;">${p.name}</span>
+ 						<span class="dist-text" style="margin-left:auto; color:#00ffff; font-weight:bold; font-size:12px;">${p.dist}m</span>
+ 					</div>
+ 				`;
+ 			});
+ 		}
+ 	} else if (window.radarMode === 'items') {
+ 		const totalItems = Object.keys(window.globalItemDict).length;
+ 		countElement.innerText = totalItems;
+ 		html += `
+ 			<div style="margin-bottom: 10px; pointer-events: auto; width: 100%;">
+ 				<button onclick="window.resetTracers()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; padding: 6px 0; transition: all 0.2s ease;" title="Clear all tracer selections">DISABLE ALL ITEM TRACERS</button>
+ 			</div>
+ 		`;
+ 		for (const key in window.globalItemDict) {
+ 			const itemDef = window.globalItemDict[key];
+ 			const count = window.nearbyItemCounts.get(key) || 0;
+ 			const isTraced = window.tracedItemKeys.has(key);
+ 			const btnColor = isTraced ? "#2dd000" : "#555";
+ 			const btnText = isTraced ? "ON" : "OFF";
+ 			const itemColor = itemDef.str || "#ffffff";
+ 			const opacity = count > 0 ? "1" : "0.5";
+ 			const countHtml = count > 0 ? `<span style="color:#00ff00;">[${count}]</span>` : `<span style="color:#777;">[0]</span>`;
+ 			const nameUpper = itemDef.name.toUpperCase();
+ 			const isWeapon = (nameUpper.includes("RIFLE") || nameUpper.includes("GUN") || nameUpper.includes("PISTOL") || nameUpper.includes("SMG") || nameUpper.includes("SNIPER") || nameUpper.includes("REVOLVER") || nameUpper.includes("SHOVEL")) && !nameUpper.includes("AMMO");
+ 			html += `
+ 				<div class="radar-row" style="flex-direction: column; align-items: stretch; opacity: ${opacity}; transition: opacity 0.2s;">
+ 					<div style="display: flex; align-items: center; width: 100%;">
+ 						<button onmousedown="window.toggleItemTracer('${key}')" style="pointer-events: auto; margin-right: 10px; background: ${btnColor}; color: white; border: 1px solid ${itemColor}; border-radius: 4px; width: 26px; height: 26px; cursor: pointer; font-size: 14px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" title="Draw tracer to all items of this type">${btnText}</button>
+ 						<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; color:${itemColor}; text-shadow: 1px 1px 2px #000;">${itemDef.name}</span>
+ 						<span class="dist-text" style="margin-left:auto; font-weight:bold; font-size:12px;">${countHtml}</span>
+ 					</div>
+ 			`;
+ 			if (isWeapon) {
+ 				const tiers = [
+ 					{ name: 'Good', color: '#2ecc71' },
+ 					{ name: 'Rare', color: '#3498db' },
+ 					{ name: 'Epic', color: '#9b59b6' },
+ 					{ name: 'Legend', color: '#f1c40f' },
+ 					{ name: 'Mythic', color: '#ff0000' }
+ 				];
+ 				html += `<div style="display:flex; gap:4px; margin-left: 36px; margin-top: 4px; pointer-events: auto;">`;
+ 				tiers.forEach(t => {
+ 					const fKey = `${key}_${t.color}`;
+ 					const isActive = window.tracedItemKeys.has(fKey);
+ 					html += `<button onmousedown="window.toggleItemTracer('${key}', '${t.color}')" style="background:${isActive ? t.color : 'transparent'}; color:${isActive ? '#fff' : t.color}; border:1px solid ${t.color}; border-radius:3px; font-size:10px; font-weight:bold; padding:2px 4px; cursor:pointer; transition: all 0.2s;">${t.name}</button>`;
+ 				});
+ 				html += `</div>`;
+ 			}
+ 			html += `</div>`;
+ 		}
+ 	}
+ 	content.innerHTML = html;
+ 	if (window.playerMap) window.playerMap.clear();
+ }, 250);
+
  updateGUI();
  // Wait for load
  window.addEventListener('load', () => {
