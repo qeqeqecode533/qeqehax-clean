@@ -2075,7 +2075,7 @@ input[type="range"]:hover::-moz-range-thumb {
  ghostSprite.position.y = 1.9;
  ghostGroup.add(ghostSprite);
 
- const viewArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.4, 0), 1.2, 0xffff00, 0.4, 0.3);
+ const viewArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.15, 0), 1.2, 0xffff00, 0.4, 0.3);
  viewArrow.line.material.depthTest = false;
  viewArrow.cone.material.depthTest = false;
  viewArrow.line.frustumCulled = false;
@@ -2907,6 +2907,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (typeof entity.visible === 'boolean' && !entity.visible) {
  			entity.myObject3D.visible = false;
  			if (entity.itemBox) entity.itemBox.visible = false;
+ 			if (entity.dirArrowGroup) entity.dirArrowGroup.visible = false;
  			entity.alive = false;
  			return;
  		} else {
@@ -2965,14 +2966,18 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.add(triggerMesh);
  			entity.myObject3D.triggerMesh = triggerMesh;
  			const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
- 			const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.4, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
+ 			const dirArrowGroup = new THREE.Group();
+ 			dirArrowGroup.frustumCulled = false;
+ 			const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
  			dirArrow.line.material.depthTest = false;
  			dirArrow.cone.material.depthTest = false;
  			dirArrow.line.frustumCulled = false;
  			dirArrow.cone.frustumCulled = false;
- 			dirArrow.visible = false;
- 			entity.myObject3D.add(dirArrow);
- 			entity.myObject3D.dirArrow = dirArrow;
+ 			dirArrowGroup.add(dirArrow);
+ 			dirArrowGroup.visible = false;
+ 			scene.add(dirArrowGroup);
+ 			entity.dirArrowGroup = dirArrowGroup;
+ 			entity.dirArrowHelper = dirArrow;
  			const dir = new THREE.Vector3(0, 0, -1);
  			const origin = new THREE.Vector3(0, 1, 0);
  			const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, entity.ennemy ? colors.ennemy : colors.player, 0.5, .4);
@@ -3185,24 +3190,19 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
  			entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !qeqehaxConfig.heldItemEsp;
  			entity.myObject3D.triggerMesh.visible = debug;
- 			if (entity.myObject3D.dirArrow) {
- 				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
- 				entity.myObject3D.dirArrow.visible = showArrow;
- 				if (showArrow) {
- 					const boneRot = skinnedMesh.skeleton.bones[5].rotation;
- 					const sx = Math.sin(boneRot._x), cx = Math.cos(boneRot._x);
- 					const sy = Math.sin(boneRot._y), cy = Math.cos(boneRot._y);
- 					const sz = Math.sin(boneRot._z), cz = Math.cos(boneRot._z);
- 					const fx = -(sy * cx * cz + sx * sz);
- 					const fz = -(cy * cx);
- 					const forward = new THREE.Vector3(fx, 0, fz).normalize();
- 					entity.myObject3D.dirArrow.setDirection(forward);
- 					entity.myObject3D.dirArrow.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
- 					entity.myObject3D.dirArrow.position.y = isSneak ? 1.0 : 1.4;
- 				}
- 			}
 
  			setTransform(entity.myObject3D, entity, false);
+
+ 			if (entity.dirArrowGroup) {
+ 				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
+ 				entity.dirArrowGroup.visible = showArrow;
+ 				if (showArrow) {
+ 					entity.dirArrowGroup.position.copy(entity.myObject3D.position);
+ 					entity.dirArrowGroup.position.y += isSneak ? 0.775 : 1.15;
+ 					entity.dirArrowGroup.rotation.copy(skinnedMesh.skeleton.bones[5].rotation);
+ 					entity.dirArrowHelper.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
+ 				}
+ 			}
 
  			if (entity.playerName) {
  				const pDist = Math.round(camera.position.distanceTo(entity.myObject3D.position));
@@ -3679,6 +3679,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.playerMiniMap.scale.set(scale, 1, scale);
  		}
  		if (entity.itemBox) entity.itemBox.visible = false;
+ 		if (entity.dirArrowGroup) entity.dirArrowGroup.visible = false;
  	});
  	if (worldCamera) {
  		line.visible = false;
