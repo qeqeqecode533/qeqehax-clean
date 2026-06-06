@@ -1674,7 +1674,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (e.code === 'KeyS') { fcKeys.s = true; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyD') { fcKeys.d = true; e.stopImmediatePropagation(); }
  		if (e.code === 'Space') { fcKeys.space = true; e.stopImmediatePropagation(); }
- 		if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { fcKeys.shift = true; e.stopImmediatePropagation(); }
+ 		if (e.code === 'ShiftLeft') { fcKeys.shift = true; e.stopImmediatePropagation(); }
  	}
  }, true);
  window.addEventListener('keyup', (e) => {
@@ -1684,7 +1684,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (e.code === 'KeyS') { fcKeys.s = false; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyD') { fcKeys.d = false; e.stopImmediatePropagation(); }
  		if (e.code === 'Space') { fcKeys.space = false; e.stopImmediatePropagation(); }
- 		if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { fcKeys.shift = false; e.stopImmediatePropagation(); }
+ 		if (e.code === 'ShiftLeft') { fcKeys.shift = false; e.stopImmediatePropagation(); }
  	}
  }, true);
 
@@ -2121,13 +2121,14 @@ input[type="range"]:hover::-moz-range-thumb {
  scene.add(line);
 
  // Raycast point visualization
- const raycastPointGeo = markShared(new THREE.SphereGeometry(0.04, 8, 8));
+ const raycastPointGeo = markShared(new THREE.SphereGeometry(0.1, 8, 8));
  const raycastCenterMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF7F00, depthTest: false, transparent: true, opacity: 0.9 }));
  const raycastSniperMat = markShared(new THREE.MeshBasicMaterial({ color: 0x00FFFF, depthTest: false, transparent: true, opacity: 0.9 }));
  const raycastNormalMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF00FF, depthTest: false, transparent: true, opacity: 0.9 }));
  const raycastCenterPoint = new THREE.Mesh(raycastPointGeo, raycastCenterMat);
  raycastCenterPoint.frustumCulled = false;
  raycastCenterPoint.visible = false;
+ raycastCenterPoint.renderOrder = 999;
  raycastCenterPoint.layers.set(LAYER_MAIN_ONLY);
  scene.add(raycastCenterPoint);
  const raycastOffsetPoints = [];
@@ -2135,6 +2136,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	const mesh = new THREE.Mesh(raycastPointGeo, raycastNormalMat);
  	mesh.frustumCulled = false;
  	mesh.visible = false;
+ 	mesh.renderOrder = 999;
  	mesh.layers.set(LAYER_MAIN_ONLY);
  	scene.add(mesh);
  	raycastOffsetPoints.push(mesh);
@@ -3267,8 +3269,10 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
  				}
  			}
+ 			entity._isSpectated = false;
  			if (qeqehaxConfig.freecam == 2 && entity.isPlayer && (entity.playerName == specTarg || (entity.index == targetIndex && !spectating))) {
  				if (entity.playerName == specTarg) spectating = true;
+ 				entity._isSpectated = true;
  				freecamPos = key2pos(entity.position);
  				freecamPos.y += isSneak ? 0.775 : 1.15;
         let freecamRot = skinnedMesh.skeleton.bones[5];
@@ -3328,7 +3332,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			setTransform(entity.myObject3D, entity, false);
 
  			if (entity.myObject3D.dirArrow) {
- 				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
+ 				const showArrow = (qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy)) && !entity._isSpectated;
  				entity.myObject3D.dirArrow.visible = showArrow;
  				if (showArrow) {
  					const worldDir = new THREE.Vector3();
@@ -3409,7 +3413,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			}
  			const currentPriority = entity.weaponPriority || 1;
- 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
+ 			if ((shouldAimbot || qeqehaxConfig.showRaycastPoints) && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
  				const distance = pos.distanceTo(selfPos);
  				let target = pos.clone();
  				const dummy = new THREE.PerspectiveCamera();
@@ -3850,10 +3854,6 @@ input[type="range"]:hover::-moz-range-thumb {
  				if (m.active) {
  					m.sprite.position.copy(m.pos);
  					m.sprite.position.y += 1.5;
- 					let distToMark = camera.position.distanceTo(m.pos);
- 					let finalScale = distToMark * 0.05;
- 					if (finalScale < 0.8) finalScale = 0.8;
- 					m.sprite.scale.set(finalScale * (m.sprite.initialRatio || 1), finalScale, 1);
  				}
  			}
  			if (m.active && lineVertexCount + 2 <= MAX_TRACER_LINES * 2) {
