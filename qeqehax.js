@@ -192,8 +192,6 @@
  	multiPointOffset: 0.15,
  	multiPointOffsetForSniper: 0.12,
  	spawnIgnore: false,
- 	raycastInterval: 1,
- 	quantizedAim: false,
  	standUpDelay: 0,
   autoGunMode: 0,
  	enemyColor: '#ff0000',
@@ -460,19 +458,6 @@
  			type: 'checkbox',
  			label: 'Multipoint',
  			key: 'multiPoint'
- 		},
- 		{
- 			type: 'checkbox',
- 			label: 'Quantized Aiming',
- 			key: 'quantizedAim'
- 		},
- 		{
- 			type: 'slider',
- 			label: 'Raycast Interval',
- 			key: 'raycastInterval',
- 			min: 1,
- 			max: 20,
- 			step: 1
  		},
  		{
  			type: 'slider',
@@ -2372,14 +2357,6 @@ input[type="range"]:hover::-moz-range-thumb {
  };
  let indexToCheck = 0;
  window.specTarg = '';
- let aimbotTarget = {
- 	target: false,
- 	angleDifference: Infinity,
- 	entity: false,
- 	priority: -1,
- };
- let lastAimbotEntity = false;
- let targetCheckIndex = 0;
  const entityLastPositions = new Map();
  let lastFov = 60;
 
@@ -2405,7 +2382,6 @@ input[type="range"]:hover::-moz-range-thumb {
 
  function animate(time) {
  	window.nearbyItemCounts.clear();
- 	const targetCheckInterval = qeqehaxConfig.raycastInterval;
  	worldScene.rotation.set(0, 0, 0);
  	fpsCounter.frameCount++;
  	const currentTime = performance.now();
@@ -2701,38 +2677,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	crosshair.visible = (qeqehaxConfig.customCrosshair == 2) || (qeqehaxConfig.customCrosshair == 1 && !aimKey);
  	crosshair2.visible = qeqehaxConfig.aimRadius;
  	const colorArray = [];
- 	lastAimbotEntity = aimbotTarget.entity;
- 	if (targetCheckIndex == 0) {
- 		aimbotTarget = {
- 			target: false,
- 			angleDifference: Infinity,
- 			entity: false,
- 			priority: -1,
- 		};
- 	} else {
- 		if (aimbotTarget.entity) {
- 			try {
- 				if (!aimbotTarget.entity.visible || !aimbotTarget.entity[childrenKey] || !entities.includes(aimbotTarget.entity)) {
- 					aimbotTarget = { target: false, angleDifference: Infinity, entity: false, priority: -1 };
- 				} else {
- 					const skinnedMesh = aimbotTarget.entity[childrenKey][1][childrenKey][3];
- 					const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
- 					const position = key2pos(aimbotTarget.entity.position);
- 					const shouldUseSneakHeight = isSneak || Date.now() - aimbotTarget.entity.lastSneak < qeqehaxConfig.standUpDelay;
- 					let temp;
- 					if (shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y > 0.875) temp = aimbotTarget.entity.aimPointOffset.y - (qeqehaxConfig.heightLine - qeqehaxConfig.sneakHeight);
- 					else if (!shouldUseSneakHeight && aimbotTarget.entity.aimPointOffset.y <= 0.875) temp = aimbotTarget.entity.aimPointOffset.y + (qeqehaxConfig.heightLine - qeqehaxConfig.sneakHeight);
- 					else temp = aimbotTarget.entity.aimPointOffset.y;
- 					const x = position.x + aimbotTarget.entity.aimPointOffset.x;
- 					const y = position.y + temp;
- 					const z = position.z + aimbotTarget.entity.aimPointOffset.z;
- 					if (!qeqehaxConfig.quantizedAim) aimbotTarget.target = new THREE.Vector3(x, y, z);
- 				}
- 			} catch {
- 				aimbotTarget = { target: false, angleDifference: Infinity, entity: false, priority: -1 };
- 			}
- 		}
- 	}
+ 	const aimbotTarget = { target: null, angleDifference: Infinity, entity: null, priority: -1 };
  	const chunks = [];
  	const gameChunks = childrenKey ? worldScene[childrenKey][4][childrenKey] : [];
  	gameChunks.sort((a, b) => {
@@ -3273,19 +3218,9 @@ input[type="range"]:hover::-moz-range-thumb {
  				colorArray.push(color.r, color.g, color.b, color.a);
  			}
  			const currentPriority = entity.weaponPriority || 1;
- 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore) && targetCheckIndex == 0) {
- 				if (entity.friend) {
- 					return;
- 				}
- 				let distance = pos.distanceTo(selfPos);
+ 			if (shouldAimbot && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
+ 				const distance = pos.distanceTo(selfPos);
  				let target = pos.clone();
- 				let off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
- 				const targets = [
- 					new THREE.Vector3(target.x + off, target.y, target.z + off),
- 					new THREE.Vector3(target.x + off, target.y, target.z - off),
- 					new THREE.Vector3(target.x - off, target.y, target.z + off),
- 					new THREE.Vector3(target.x - off, target.y, target.z - off),
- 				];
  				const dummy = new THREE.PerspectiveCamera();
  				dummy.position.copy(clientCamera.position);
  				dummy.lookAt(target);
@@ -3294,17 +3229,12 @@ input[type="range"]:hover::-moz-range-thumb {
  				const angleDifference = cameraVector.angleTo(targetVector);
  				const maxAngle = qeqehaxConfig.aimRadius ? qeqehaxConfig.maxAngleInRadians : Math.PI;
  				if (angleDifference < maxAngle) {
- 					const stickinessBonus = (lastAimbotEntity === entity) ? 0.05 : 0;
- 					if (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference + stickinessBonus)) {
- 						const rayDir = new THREE.Vector3();
- 						rayDir.subVectors(target, selfPos).normalize();
- 						raycaster.set(selfPos, rayDir);
- 						let behindBlock = false;
- 						if (qeqehaxConfig.aimbotIgnoreWall) {
- 							aimbotTarget.angleDifference = angleDifference;
- 							aimbotTarget.target = target;
- 							aimbotTarget.priority = currentPriority;
- 						} else {
+ 					if (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference)) {
+ 						let visible = qeqehaxConfig.aimbotIgnoreWall;
+ 						if (!visible) {
+ 							const rayDir = new THREE.Vector3().subVectors(target, selfPos).normalize();
+ 							raycaster.set(selfPos, rayDir);
+ 							let behindBlock = false;
  							let totalHits = 0;
  							let wallDepth = 1e9;
  							for (const chunk of chunks) {
@@ -3321,45 +3251,47 @@ input[type="range"]:hover::-moz-range-thumb {
  									}
  								}
  							}
- 							if (qeqehaxConfig.waterFix && totalHits == 1) behindBlock = false;
-
- 							for (let t of targets) {
- 								distance = t.distanceTo(selfPos);
- 								if (!behindBlock) break;
- 								if (!qeqehaxConfig.multiPoint) break;
+ 							if (qeqehaxConfig.waterFix && totalHits === 1) behindBlock = false;
+ 							if (behindBlock && qeqehaxConfig.multiPoint) {
+ 								const off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
+ 								const offsets = [
+ 									new THREE.Vector3(target.x + off, target.y, target.z + off),
+ 									new THREE.Vector3(target.x + off, target.y, target.z - off),
+ 									new THREE.Vector3(target.x - off, target.y, target.z + off),
+ 									new THREE.Vector3(target.x - off, target.y, target.z - off),
+ 								];
  								const isLowestAngle = angleDifference <= lowestAngle + 0.01;
- 								if ((totalHits > 2 + (totalHits % 2) || wallDepth > 0.45) && !isLowestAngle && entity.enemyIndex !== indexToCheck) break;
- 								rayDir.subVectors(t, selfPos).normalize();
- 								dummy.lookAt(t);
- 								raycaster.set(selfPos, rayDir);
- 								behindBlock = false;
- 								let offsetHits = 0;
- 								for (const chunk of chunks) {
- 									if (raycaster.ray.intersectsBox(chunk.box)) {
- 										const hits = raycaster.intersectObject(chunk);
- 										const entry = hits[0];
- 										if (entry && entry.distance < distance) {
- 											behindBlock = true;
- 											offsetHits += hits.length;
- 											if (offsetHits > 1) break;
+ 								const shouldTryHarder = isLowestAngle || entity.enemyIndex === indexToCheck;
+ 								if (shouldTryHarder || (totalHits <= 2 + (totalHits % 2) && wallDepth <= 0.45)) {
+ 									for (const t of offsets) {
+ 										const d = t.distanceTo(selfPos);
+ 										rayDir.subVectors(t, selfPos).normalize();
+ 										raycaster.set(selfPos, rayDir);
+ 										let blocked = false;
+ 										let offsetHits = 0;
+ 										for (const chunk of chunks) {
+ 											if (raycaster.ray.intersectsBox(chunk.box)) {
+ 												const hits = raycaster.intersectObject(chunk);
+ 												if (hits[0] && hits[0].distance < d) {
+ 													blocked = true;
+ 													offsetHits += hits.length;
+ 													if (offsetHits > 1) break;
+ 												}
+ 											}
  										}
+ 										if (qeqehaxConfig.waterFix && offsetHits === 1) blocked = false;
+ 										if (!blocked) { target = t.clone(); behindBlock = false; break; }
  									}
  								}
- 								if (qeqehaxConfig.waterFix && offsetHits == 1) behindBlock = false;
- 								if (!behindBlock) target = t.clone();
  							}
-
- 							if (!behindBlock) {
- 								aimbotTarget.angleDifference = angleDifference;
- 								aimbotTarget.target = target;
- 								aimbotTarget.priority = currentPriority;
- 								color.setHSL(time % 2000 / 2000, 1, 0.5);
- 							}
+ 							visible = !behindBlock;
  						}
- 						if (aimbotTarget.target) {
- 							const position = key2pos(entity.position);
- 							entity.aimPointOffset = new THREE.Vector3(target.x - position.x, target.y - position.y, target.z - position.z);
+ 						if (visible) {
+ 							aimbotTarget.angleDifference = angleDifference;
+ 							aimbotTarget.target = target;
+ 							aimbotTarget.priority = currentPriority;
  							aimbotTarget.entity = entity;
+ 							color.setHSL(time % 2000 / 2000, 1, 0.5);
  						}
  					}
  				}
@@ -3520,8 +3452,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	});
  	indexToCheck++;
  	indexToCheck %= aliveEnemyCount;
- 	targetCheckIndex++;
- 	targetCheckIndex %= targetCheckInterval;
  	if (qeqehaxConfig.spinbot && !keyDown('w') && !keyDown('a') && !keyDown('s') && !keyDown('d') && !shootKey && !keyDown('c') && !keyDown(' ')) {
  		let tempRot = {
  			x: Math.random() * 10000 - 5000,
