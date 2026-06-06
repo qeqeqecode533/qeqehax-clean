@@ -573,6 +573,16 @@
  		},
  		{
  			type: 'select',
+ 			label: 'Show Dir Arrow',
+ 			key: 'showDirArrow',
+ 			options: {
+ 				Off: 0,
+ 				Enemies: 1,
+ 				All: 2
+ 			}
+ 		},
+ 		{
+ 			type: 'select',
  			label: 'X-Ray (.)',
  			key: 'xray',
  			options: {
@@ -599,6 +609,14 @@
  				Off: 0,
  				On: 1,
  			}
+ 		},
+ 		{
+ 			type: 'slider',
+ 			label: 'Arrow Length',
+ 			key: 'dirArrowLength',
+ 			min: 0.5,
+ 			max: 3,
+ 			step: 0.1
  		},
  		{
  			type: 'slider',
@@ -659,24 +677,6 @@
  			type: 'checkbox',
  			label: 'Held Item ESP',
  			key: 'heldItemEsp'
- 		},
- 		{
- 			type: 'select',
- 			label: 'Show Dir Arrow',
- 			key: 'showDirArrow',
- 			options: {
- 				Off: 0,
- 				Enemies: 1,
- 				All: 2
- 			}
- 		},
- 		{
- 			type: 'slider',
- 			label: 'Arrow Length',
- 			key: 'dirArrowLength',
- 			min: 0.5,
- 			max: 3,
- 			step: 0.1
  		},
  		{
  			type: 'checkbox',
