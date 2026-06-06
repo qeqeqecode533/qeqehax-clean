@@ -2135,7 +2135,7 @@ input[type="range"]:hover::-moz-range-thumb {
  scene.add(line);
 
  // Raycast point visualization
- const raycastPointGeo = markShared(new THREE.SphereGeometry(0.1, 8, 8));
+ const raycastPointGeo = markShared(new THREE.SphereGeometry(0.06, 8, 8));
  const raycastCenterMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF7F00, depthTest: false, transparent: true, opacity: 0.9 }));
  const raycastSniperMat = markShared(new THREE.MeshBasicMaterial({ color: 0x00FFFF, depthTest: false, transparent: true, opacity: 0.9 }));
  const raycastNormalMat = markShared(new THREE.MeshBasicMaterial({ color: 0xFF00FF, depthTest: false, transparent: true, opacity: 0.9 }));
@@ -2659,7 +2659,7 @@ input[type="range"]:hover::-moz-range-thumb {
     }
  	}
 
- 	const cam1 = xyz2YawPitch(worldCamera);
+ 	const realRotYawPitch = xyz2YawPitch(worldCamera);
  	const selfPos = key2pos(worldCamera.position);
   const selfRot = worldCamera.rotation.clone();
  	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
