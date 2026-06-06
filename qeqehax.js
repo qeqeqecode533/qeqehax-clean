@@ -1537,13 +1537,10 @@ input[type="range"]:hover::-moz-range-thumb {
  		configChanged = true;
  	}
  	if (e.key === 'ArrowDown') {
- 		const wasOff = qeqehaxConfig.freecam === 0;
  		qeqehaxConfig.freecam = (qeqehaxConfig.freecam + 1) % 3;
  		resetFcKeys();
  		if (qeqehaxConfig.freecam) {
- 			['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft'].forEach(code => {
- 				document.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
- 			});
+ 			['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft'].forEach(c => fcPassthrough.add(c));
  		}
  		configChanged = true;
  	}
@@ -1642,6 +1639,7 @@ input[type="range"]:hover::-moz-range-thumb {
  const keyDown = (key) => keysDown.has(key);
  const fcKeys = { w: false, a: false, s: false, d: false, space: false, shift: false };
  const resetFcKeys = () => { for (const k in fcKeys) fcKeys[k] = false; };
+ const fcPassthrough = new Set();
 
  document.addEventListener('keydown', (e) => {
  	const isInputField = e.target && (e.target.isContentEditable || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement);
@@ -1685,6 +1683,16 @@ input[type="range"]:hover::-moz-range-thumb {
  }, true);
  window.addEventListener('keyup', (e) => {
  	if (qeqehaxConfig.freecam) {
+ 		if (fcPassthrough.has(e.code)) {
+ 			fcPassthrough.delete(e.code);
+ 			if (e.code === 'KeyW') fcKeys.w = false;
+ 			if (e.code === 'KeyA') fcKeys.a = false;
+ 			if (e.code === 'KeyS') fcKeys.s = false;
+ 			if (e.code === 'KeyD') fcKeys.d = false;
+ 			if (e.code === 'Space') fcKeys.space = false;
+ 			if (e.code === 'ShiftLeft') fcKeys.shift = false;
+ 			return;
+ 		}
  		if (e.code === 'KeyW') { fcKeys.w = false; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyA') { fcKeys.a = false; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyS') { fcKeys.s = false; e.stopImmediatePropagation(); }
@@ -2722,8 +2730,8 @@ input[type="range"]:hover::-moz-range-thumb {
 
         const yaw = Math.atan2(fx, -fz);
  				ghostGroup.rotation.set(0, -yaw, 0);
- 				const pitch = selfRot._x;
- 				viewArrow.setDirection(new THREE.Vector3(0, Math.sin(pitch), -Math.cos(pitch)).normalize());
+ 				const ghostCamRot = xyz2YawPitch(worldCamera);
+ 				viewArrow.setDirection(new THREE.Vector3(0, Math.sin(ghostCamRot.pitch), -Math.cos(ghostCamRot.pitch)).normalize());
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
