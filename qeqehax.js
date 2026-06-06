@@ -2038,8 +2038,8 @@ input[type="range"]:hover::-moz-range-thumb {
  const linePositionBuffer = new Float32Array(MAX_TRACER_LINES * 2 * 3);
  const lineColorBuffer = new Float32Array(MAX_TRACER_LINES * 2 * 4);
  const lineGeometry = new THREE.BufferGeometry();
- lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositionBuffer, 3));
- lineGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lineColorBuffer, 4));
+ lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositionBuffer, 3));
+ lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineColorBuffer, 4));
  lineGeometry.setDrawRange(0, 0);
  const lineMaterial = new THREE.LineBasicMaterial({
  	vertexColors: true,
