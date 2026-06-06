@@ -199,8 +199,6 @@
  	enemyColor: '#ff0000',
  	teamColor: '#00ff00',
  	friendColor: '#0000ff',
- 	blockColor: '#bf00ff',
- 	itemColor: '#ff7f00',
  	guiColor: '#000040',
  	heldItemEsp: false,
  	showItemNames: true,
@@ -601,9 +599,7 @@
  			key: 'showItems',
  			options: {
  				Off: 0,
- 				Item: 1,
- 				Block: 2,
- 				Both: 3
+ 				On: 1,
  			}
  		},
  		{
@@ -644,14 +640,6 @@
  			key: 'itemLimit',
  			min: 0,
  			max: 500,
- 			step: 1
- 		},
- 		{
- 			type: 'slider',
- 			label: 'Block Limit',
- 			key: 'blockLimit',
- 			min: 0,
- 			max: 100,
  			step: 1
  		},
  		{
@@ -877,16 +865,6 @@
  		},
  		{
  			type: 'color',
- 			label: 'Item Color',
- 			key: 'itemColor'
- 		},
- 		{
- 			type: 'color',
- 			label: 'Block Color',
- 			key: 'blockColor'
- 		},
- 		{
- 			type: 'color',
  			label: 'GUI Color',
  			key: 'guiColor'
  		},
@@ -920,8 +898,6 @@
  	ennemy: new THREE.Color(qeqehaxConfig.enemyColor),
  	player: new THREE.Color(qeqehaxConfig.teamColor),
  	friend: new THREE.Color(qeqehaxConfig.friendColor),
- 	item: new THREE.Color(qeqehaxConfig.itemColor),
- 	block: new THREE.Color(qeqehaxConfig.blockColor),
  	self: new THREE.Color(0x00FFFF)
  };
  const outlineMats = {
@@ -933,12 +909,6 @@
  	}),
  	friend: new THREE.LineBasicMaterial({
  		color: qeqehaxConfig.friendColor
- 	}),
- 	item: new THREE.LineBasicMaterial({
- 		color: colors.item
- 	}),
- 	block: new THREE.LineBasicMaterial({
- 		color: colors.block
  	}),
  	chunk: new THREE.LineBasicMaterial({
  		color: colors.friend
@@ -960,16 +930,6 @@
  		transparent: true,
  		opacity: 0.35
  	}),
- 	item: new THREE.MeshBasicMaterial({
- 		color: colors.item,
- 		transparent: true,
- 		opacity: 0.5
- 	}),
- 	block: new THREE.MeshBasicMaterial({
- 		color: colors.block,
- 		transparent: true,
- 		opacity: 0.5
- 	})
  };
  const boxMeshMats = {
  	ennemy: new THREE.MeshBasicMaterial({
@@ -987,20 +947,10 @@
  		transparent: true,
  		opacity: meshMats.friend.opacity / 2
  	}),
- 	item: new THREE.MeshBasicMaterial({
- 		color: colors.item,
- 		transparent: true,
- 		opacity: meshMats.item.opacity / 2
- 	}),
- 	block: new THREE.MeshBasicMaterial({
- 		color: colors.block,
- 		transparent: true,
- 		opacity: meshMats.block.opacity / 2
- 	}),
  	self: new THREE.MeshBasicMaterial({
  		color: colors.self,
  		transparent: true,
- 		opacity: meshMats.block.opacity / 2
+ 		opacity: 0.25
  	})
  };
 
@@ -1116,20 +1066,14 @@
  	meshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
  	meshMats.player.color.set(qeqehaxConfig.teamColor);
  	meshMats.friend.color.set(qeqehaxConfig.friendColor);
- 	meshMats.item.color.set(qeqehaxConfig.itemColor);
- 	meshMats.block.color.set(qeqehaxConfig.blockColor);
 
  	outlineMats.ennemy.color.set(qeqehaxConfig.enemyColor);
  	outlineMats.player.color.set(qeqehaxConfig.teamColor);
  	outlineMats.friend.color.set(qeqehaxConfig.friendColor);
- 	outlineMats.item.color.set(qeqehaxConfig.itemColor);
- 	outlineMats.block.color.set(qeqehaxConfig.blockColor);
 
  	boxMeshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
  	boxMeshMats.player.color.set(qeqehaxConfig.teamColor);
  	boxMeshMats.friend.color.set(qeqehaxConfig.friendColor);
- 	boxMeshMats.item.color.set(qeqehaxConfig.itemColor);
- 	boxMeshMats.block.color.set(qeqehaxConfig.blockColor);
  }
 
  function updateGuiStyles() {
@@ -1868,20 +1812,11 @@ input[type="range"]:hover::-moz-range-thumb {
  	}
  }
 
- function isBlock(entity) {
- 	try {
- 		const mesh = entity[childrenKey][0];
- 		return mesh.geometry.index.count === 36;
- 	} catch {
- 		return false;
- 	}
- }
-
  function isItem(entity) {
  	try {
  		const mesh = entity[childrenKey][0];
  		if (mesh.geometry) {
- 			return ((!isBlock(entity)) && (!isPlayer(entity)));
+ 			return !isPlayer(entity);
  		} else {
  			return !(entity[childrenKey].length > 2 || !entity[childrenKey][1].geometry);
  		}
@@ -2885,7 +2820,7 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
  				}
  				RenderBlocks[key] = uniqueBlocks;
- 				const mat = blockMaterials[key] || meshMats.block;
+ 				const mat = blockMaterials[key] || new THREE.MeshBasicMaterial({ color: 0x8800ff, transparent: true, opacity: 0.5 });
  				for (let i = 0; i < Math.min(qeqehaxConfig.blockLimit, RenderBlocks[key].length); i++) {
  					let block = RenderBlocks[key][i];
  					let temp = {
@@ -2991,27 +2926,14 @@ input[type="range"]:hover::-moz-range-thumb {
     if (!entity.hash) entity.hash = entityKey(entity);
  		entity.loaded = true;
  		entity.distance = getDist(selfPos, entity.position);
- 		if (isItem(entity) && (qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 2)) {
+ 		if (isItem(entity) && !qeqehaxConfig.showItems) {
  			if (entity.itemBox) { entity.itemBox.visible = false; if (entity.itemNameSprite) entity.itemNameSprite.visible = false; }
- 			return;
- 		}
- 		if (isBlock(entity) && ((qeqehaxConfig.showItems == 0 || qeqehaxConfig.showItems == 1) || itemLimit <= 0)) {
- 			entity.logged = false;
  			return;
  		}
  		if (!entity.logged) {
  			entity.logged = true;
  			if (isItem(entity)) {
  				entity.isItem = true;
- 			} else if (isBlock(entity)) {
- 				entity.isBlock = true;
- 				const blockBox = new THREE.LineSegments(edgesGeometry, outlineMats.block);
- 				blockBox.scale.set(0.15, 0.15, 0.15);
- 				blockBox.frustumCulled = false;
- 				entity.myObject3D.add(blockBox);
- 				entity.myObject3D.itemBox = blockBox;
- 				setTransform(entity.myObject3D, entity, false);
- 				scene.add(entity.myObject3D);
  			}
  		}
  		if ((!entity.logged || entity.friend != isFriend(entity)) && isPlayer(entity)) {
@@ -3422,7 +3344,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				}
  			}
  			entity.lastPosition = entity.myObject3D.position.clone();
- 		} else if (entity.isItem && (qeqehaxConfig.showItems === 1 || qeqehaxConfig.showItems === 3) && itemLimit > 0) {
+ 		} else if (entity.isItem && qeqehaxConfig.showItems && itemLimit > 0) {
  			itemLimit--;
  			if (!entity.itemBox) {
  				const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, depthTest: false });
@@ -3573,11 +3495,6 @@ input[type="range"]:hover::-moz-range-thumb {
  				linePositions.push(entity.itemBox.position.x, entity.itemBox.position.y, entity.itemBox.position.z);
  				colorArray.push(r, g, b, 0.8, r, g, b, 0.8);
  			}
- 		} else if (entity.isBlock && qeqehaxConfig.showItems != 0 && itemLimit > 0) {
- 			itemLimit--;
- 			entity.myObject3D.visible = true;
- 			entity.myObject3D.itemBox.visible = true;
- 			setTransform(entity.myObject3D, entity, false);
  		}
  	});
  	indexToCheck++;
