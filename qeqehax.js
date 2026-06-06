@@ -2907,7 +2907,7 @@ input[type="range"]:hover::-moz-range-thumb {
  		if (typeof entity.visible === 'boolean' && !entity.visible) {
  			entity.myObject3D.visible = false;
  			if (entity.itemBox) entity.itemBox.visible = false;
- 			if (entity.dirArrowGroup) entity.dirArrowGroup.visible = false;
+ 			if (entity.myObject3D.dirArrow) entity.myObject3D.dirArrow.visible = false;
  			entity.alive = false;
  			return;
  		} else {
@@ -2966,18 +2966,14 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.add(triggerMesh);
  			entity.myObject3D.triggerMesh = triggerMesh;
  			const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
- 			const dirArrowGroup = new THREE.Group();
- 			dirArrowGroup.frustumCulled = false;
- 			const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
+ 			const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.15, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
  			dirArrow.line.material.depthTest = false;
  			dirArrow.cone.material.depthTest = false;
  			dirArrow.line.frustumCulled = false;
  			dirArrow.cone.frustumCulled = false;
- 			dirArrowGroup.add(dirArrow);
- 			dirArrowGroup.visible = false;
- 			scene.add(dirArrowGroup);
- 			entity.dirArrowGroup = dirArrowGroup;
- 			entity.dirArrowHelper = dirArrow;
+ 			dirArrow.visible = false;
+ 			entity.myObject3D.add(dirArrow);
+ 			entity.myObject3D.dirArrow = dirArrow;
  			const dir = new THREE.Vector3(0, 0, -1);
  			const origin = new THREE.Vector3(0, 1, 0);
  			const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, entity.ennemy ? colors.ennemy : colors.player, 0.5, .4);
@@ -3193,14 +3189,16 @@ input[type="range"]:hover::-moz-range-thumb {
 
  			setTransform(entity.myObject3D, entity, false);
 
- 			if (entity.dirArrowGroup) {
+ 			if (entity.myObject3D.dirArrow) {
  				const showArrow = qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy);
- 				entity.dirArrowGroup.visible = showArrow;
+ 				entity.myObject3D.dirArrow.visible = showArrow;
  				if (showArrow) {
- 					entity.dirArrowGroup.position.copy(entity.myObject3D.position);
- 					entity.dirArrowGroup.position.y += isSneak ? 0.775 : 1.15;
- 					entity.dirArrowGroup.rotation.copy(skinnedMesh.skeleton.bones[5].rotation);
- 					entity.dirArrowHelper.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
+ 					const boneRot = skinnedMesh.skeleton.bones[5].rotation;
+ 					const forward = new THREE.Vector3(0, 0, -1).applyEuler(boneRot);
+ 					const localForward = forward.applyQuaternion(entity.myObject3D.quaternion.clone().invert());
+ 					entity.myObject3D.dirArrow.setDirection(localForward);
+ 					entity.myObject3D.dirArrow.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
+ 					entity.myObject3D.dirArrow.position.y = isSneak ? 0.775 : 1.15;
  				}
  			}
 
@@ -3679,7 +3677,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			entity.myObject3D.playerMiniMap.scale.set(scale, 1, scale);
  		}
  		if (entity.itemBox) entity.itemBox.visible = false;
- 		if (entity.dirArrowGroup) entity.dirArrowGroup.visible = false;
+ 		if (entity.myObject3D.dirArrow) entity.myObject3D.dirArrow.visible = false;
  	});
  	if (worldCamera) {
  		line.visible = false;
