@@ -3245,6 +3245,7 @@ input[type="range"]:hover::-moz-range-thumb {
  						let visible = qeqehaxConfig.aimbotIgnoreWall;
  						if (!visible) {
  							if (isRaycastFrame) {
+ 								const centerTarget = target.clone();
  								const rayDir = new THREE.Vector3().subVectors(target, selfPos).normalize();
  								raycaster.set(selfPos, rayDir);
  								let behindBlock = false;
@@ -3298,6 +3299,9 @@ input[type="range"]:hover::-moz-range-thumb {
  									}
  								}
  								entity.lastRaycastVisible = !behindBlock;
+ 								entity.lastAimOffset = behindBlock ? null : target.clone().sub(centerTarget);
+ 							} else if (entity.lastAimOffset) {
+ 								target.add(entity.lastAimOffset);
  							}
  							visible = entity.lastRaycastVisible !== false;
  						}
