@@ -192,6 +192,7 @@
  	multiPointOffset: 0.15,
  	multiPointOffsetForSniper: 0.12,
  	spawnIgnore: false,
+ 	raycastInterval: 1,
  	standUpDelay: 0,
   autoGunMode: 0,
  	enemyColor: '#ff0000',
@@ -458,6 +459,14 @@
  			type: 'checkbox',
  			label: 'Multipoint',
  			key: 'multiPoint'
+ 		},
+ 		{
+ 			type: 'slider',
+ 			label: 'Raycast Interval',
+ 			key: 'raycastInterval',
+ 			min: 1,
+ 			max: 20,
+ 			step: 1
  		},
  		{
  			type: 'slider',
@@ -2359,6 +2368,7 @@ input[type="range"]:hover::-moz-range-thumb {
  window.specTarg = '';
  const entityLastPositions = new Map();
  let lastFov = 60;
+ let raycastFrame = 0;
 
  const blockColors = {
  	goldenChest: new THREE.Color(0xFF7F00),
@@ -2678,6 +2688,8 @@ input[type="range"]:hover::-moz-range-thumb {
  	crosshair2.visible = qeqehaxConfig.aimRadius;
  	const colorArray = [];
  	const aimbotTarget = { target: null, angleDifference: Infinity, entity: null, priority: -1 };
+ 	const isRaycastFrame = (raycastFrame % qeqehaxConfig.raycastInterval) === 0;
+ 	raycastFrame++;
  	const chunks = [];
  	const gameChunks = childrenKey ? worldScene[childrenKey][4][childrenKey] : [];
  	gameChunks.sort((a, b) => {
@@ -3232,59 +3244,62 @@ input[type="range"]:hover::-moz-range-thumb {
  					if (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference)) {
  						let visible = qeqehaxConfig.aimbotIgnoreWall;
  						if (!visible) {
- 							const rayDir = new THREE.Vector3().subVectors(target, selfPos).normalize();
- 							raycaster.set(selfPos, rayDir);
- 							let behindBlock = false;
- 							let totalHits = 0;
- 							let wallDepth = 1e9;
- 							for (const chunk of chunks) {
- 								chunk.material.side = THREE.DoubleSide;
- 								if (raycaster.ray.intersectsBox(chunk.box)) {
- 									const hits = raycaster.intersectObject(chunk);
- 									const entry = hits[0];
- 									const exit = hits[1];
- 									if (entry && entry.distance < distance) {
- 										behindBlock = true;
- 										totalHits += hits.length;
- 										if (exit) wallDepth = exit.distance - entry.distance;
- 										if (!qeqehaxConfig.multiPoint || totalHits > 2) break;
+ 							if (isRaycastFrame) {
+ 								const rayDir = new THREE.Vector3().subVectors(target, selfPos).normalize();
+ 								raycaster.set(selfPos, rayDir);
+ 								let behindBlock = false;
+ 								let totalHits = 0;
+ 								let wallDepth = 1e9;
+ 								for (const chunk of chunks) {
+ 									chunk.material.side = THREE.DoubleSide;
+ 									if (raycaster.ray.intersectsBox(chunk.box)) {
+ 										const hits = raycaster.intersectObject(chunk);
+ 										const entry = hits[0];
+ 										const exit = hits[1];
+ 										if (entry && entry.distance < distance) {
+ 											behindBlock = true;
+ 											totalHits += hits.length;
+ 											if (exit) wallDepth = exit.distance - entry.distance;
+ 											if (!qeqehaxConfig.multiPoint || totalHits > 2) break;
+ 										}
  									}
  								}
- 							}
- 							if (qeqehaxConfig.waterFix && totalHits === 1) behindBlock = false;
- 							if (behindBlock && qeqehaxConfig.multiPoint) {
- 								const off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
- 								const offsets = [
- 									new THREE.Vector3(target.x + off, target.y, target.z + off),
- 									new THREE.Vector3(target.x + off, target.y, target.z - off),
- 									new THREE.Vector3(target.x - off, target.y, target.z + off),
- 									new THREE.Vector3(target.x - off, target.y, target.z - off),
- 								];
- 								const isLowestAngle = angleDifference <= lowestAngle + 0.01;
- 								const shouldTryHarder = isLowestAngle || entity.enemyIndex === indexToCheck;
- 								if (shouldTryHarder || (totalHits <= 2 + (totalHits % 2) && wallDepth <= 0.45)) {
- 									for (const t of offsets) {
- 										const d = t.distanceTo(selfPos);
- 										rayDir.subVectors(t, selfPos).normalize();
- 										raycaster.set(selfPos, rayDir);
- 										let blocked = false;
- 										let offsetHits = 0;
- 										for (const chunk of chunks) {
- 											if (raycaster.ray.intersectsBox(chunk.box)) {
- 												const hits = raycaster.intersectObject(chunk);
- 												if (hits[0] && hits[0].distance < d) {
- 													blocked = true;
- 													offsetHits += hits.length;
- 													if (offsetHits > 1) break;
+ 								if (qeqehaxConfig.waterFix && totalHits === 1) behindBlock = false;
+ 								if (behindBlock && qeqehaxConfig.multiPoint) {
+ 									const off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
+ 									const offsets = [
+ 										new THREE.Vector3(target.x + off, target.y, target.z + off),
+ 										new THREE.Vector3(target.x + off, target.y, target.z - off),
+ 										new THREE.Vector3(target.x - off, target.y, target.z + off),
+ 										new THREE.Vector3(target.x - off, target.y, target.z - off),
+ 									];
+ 									const isLowestAngle = angleDifference <= lowestAngle + 0.01;
+ 									const shouldTryHarder = isLowestAngle || entity.enemyIndex === indexToCheck;
+ 									if (shouldTryHarder || (totalHits <= 2 + (totalHits % 2) && wallDepth <= 0.45)) {
+ 										for (const t of offsets) {
+ 											const d = t.distanceTo(selfPos);
+ 											rayDir.subVectors(t, selfPos).normalize();
+ 											raycaster.set(selfPos, rayDir);
+ 											let blocked = false;
+ 											let offsetHits = 0;
+ 											for (const chunk of chunks) {
+ 												if (raycaster.ray.intersectsBox(chunk.box)) {
+ 													const hits = raycaster.intersectObject(chunk);
+ 													if (hits[0] && hits[0].distance < d) {
+ 														blocked = true;
+ 														offsetHits += hits.length;
+ 														if (offsetHits > 1) break;
+ 													}
  												}
  											}
+ 											if (qeqehaxConfig.waterFix && offsetHits === 1) blocked = false;
+ 											if (!blocked) { target = t.clone(); behindBlock = false; break; }
  										}
- 										if (qeqehaxConfig.waterFix && offsetHits === 1) blocked = false;
- 										if (!blocked) { target = t.clone(); behindBlock = false; break; }
  									}
  								}
+ 								entity.lastRaycastVisible = !behindBlock;
  							}
- 							visible = !behindBlock;
+ 							visible = entity.lastRaycastVisible !== false;
  						}
  						if (visible) {
  							aimbotTarget.angleDifference = angleDifference;
