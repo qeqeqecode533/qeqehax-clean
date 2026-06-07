@@ -3037,6 +3037,7 @@ const savedGhostQuat = new THREE.Quaternion();
  			entity.ennemy = null;
  			return;
  		}
+ 		entity.myObject3D._lastSeenFrame = raycastFrame;
  		if (typeof entity.visible === 'boolean' && !entity.visible) {
  			entity.myObject3D.visible = false;
  			if (entity.itemBox) {
@@ -3943,7 +3944,9 @@ const savedGhostQuat = new THREE.Quaternion();
  	const childrenToRemove = [];
  	scene.children.forEach(child => {
  		if (child.visible === false && child.type === 'Object3D') {
- 			if (child.itemBox || child.blockBox || child.renderBox || child._isEntityObj) {
+ 			if (child.itemBox || child.blockBox || child.renderBox) {
+ 				childrenToRemove.push(child);
+ 			} else if (child._isEntityObj && child._lastSeenFrame !== raycastFrame) {
  				childrenToRemove.push(child);
  			}
  		}
