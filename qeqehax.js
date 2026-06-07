@@ -489,6 +489,20 @@
  			}
  		},
  		{
+ 			type: 'select',
+ 			label: 'Target Order',
+ 			key: 'targetOrder',
+ 			options: {
+ 				Angle: 0,
+ 				Distance: 1
+ 			}
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Smart Targeting',
+ 			key: 'smartTargeting'
+ 		},
+ 		{
  			type: 'checkbox',
  			label: 'Auto Gun Mode',
  			key: 'autoGunMode'
@@ -512,20 +526,6 @@
  			type: 'checkbox',
  			label: 'Show Raycast Points',
  			key: 'showRaycastPoints'
- 		},
- 		{
- 			type: 'select',
- 			label: 'Target Order',
- 			key: 'targetOrder',
- 			options: {
- 				Angle: 0,
- 				Distance: 1
- 			}
- 		},
- 		{
- 			type: 'checkbox',
- 			label: 'Smart Targeting',
- 			key: 'smartTargeting'
  		},
  		{
  			type: 'slider',
