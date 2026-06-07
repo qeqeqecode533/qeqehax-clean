@@ -2726,12 +2726,12 @@ input[type="range"]:hover::-moz-range-thumb {
 
         // Forward direction (0, 0, -1) rotated by XYZ Euler
         const fx = -(sy * cx * cz + sx * sz);
+        const fy = sx * cz - sy * cx * sz;
         const fz = -(cy * cx);
 
         const yaw = Math.atan2(fx, -fz);
  				ghostGroup.rotation.set(0, -yaw, 0);
- 				const realForward = new THREE.Vector3(-realMatrixElements[8], -realMatrixElements[9], -realMatrixElements[10]).normalize();
- 				viewArrow.setDirection(realForward.applyQuaternion(ghostGroup.quaternion.clone().invert()));
+ 				viewArrow.setDirection(new THREE.Vector3(0, fy, -Math.sqrt(fx * fx + fz * fz)).normalize());
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
