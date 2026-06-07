@@ -1285,11 +1285,10 @@
  // Toggle GUI visibility
  let guiVisible = true;
  document.addEventListener('keydown', (e) => {
- 	const isInputField = e.target && (e.target.isContentEditable || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement);
- 	if (isInputField) return;
  	if (e.code === 'ShiftRight') {
  		guiVisible = !guiVisible;
  		guiContainer.style.display = guiVisible ? 'flex' : 'none';
+ 		if (e.target && e.target.blur) e.target.blur();
  	}
  });
 
