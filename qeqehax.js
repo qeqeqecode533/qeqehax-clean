@@ -205,7 +205,9 @@
  	showItemNames: true,
  	showRadar: true,
  	showRaycastPoints: false,
- 	markPosition: false
+ 	markPosition: false,
+ 	targetOrder: 0,
+ 	smartTargeting: true
  };
 
  window.globalItemDict = {
@@ -510,6 +512,20 @@
  			type: 'checkbox',
  			label: 'Show Raycast Points',
  			key: 'showRaycastPoints'
+ 		},
+ 		{
+ 			type: 'select',
+ 			label: 'Target Order',
+ 			key: 'targetOrder',
+ 			options: {
+ 				Angle: 0,
+ 				Distance: 1
+ 			}
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Smart Targeting',
+ 			key: 'smartTargeting'
  		},
  		{
  			type: 'slider',
@@ -2841,7 +2857,7 @@ const savedGhostQuat = new THREE.Quaternion();
  	crosshair2.position.z = calculateValue(qeqehaxConfig.maxAngleInRadians);
  	crosshair.visible = (qeqehaxConfig.customCrosshair == 2) || (qeqehaxConfig.customCrosshair == 1 && !aimKey);
  	crosshair2.visible = qeqehaxConfig.aimRadius;
- 	const aimbotTarget = { target: null, angleDifference: Infinity, entity: null, priority: -1 };
+ 	const aimbotTarget = { target: null, angleDifference: Infinity, distance: Infinity, entity: null, priority: -1 };
  	const isRaycastFrame = (raycastFrame % qeqehaxConfig.raycastInterval) === 0;
  	raycastFrame++;
  	const chunks = [];
@@ -3428,7 +3444,11 @@ const savedGhostQuat = new THREE.Quaternion();
  				const angleDifference = cameraForward.angleTo(_tmpVec3B);
  				const maxAngle = qeqehaxConfig.aimRadius ? qeqehaxConfig.maxAngleInRadians : Math.PI;
  				if (angleDifference < maxAngle) {
- 					if (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference)) {
+ 					const isBetter = qeqehaxConfig.smartTargeting
+ 						? (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority &&
+ 							(qeqehaxConfig.targetOrder === 1 ? distance < aimbotTarget.distance : angleDifference < aimbotTarget.angleDifference)))
+ 						: (qeqehaxConfig.targetOrder === 1 ? distance < aimbotTarget.distance : angleDifference < aimbotTarget.angleDifference);
+ 					if (isBetter) {
  						let visible = qeqehaxConfig.aimbotIgnoreWall;
  						if (!visible) {
  							if (isRaycastFrame) {
@@ -3498,6 +3518,7 @@ const savedGhostQuat = new THREE.Quaternion();
  						}
  						if (visible) {
  							aimbotTarget.angleDifference = angleDifference;
+ 							aimbotTarget.distance = distance;
  							aimbotTarget.target = target;
  							aimbotTarget.priority = currentPriority;
  							aimbotTarget.entity = entity;
