@@ -2167,6 +2167,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let fcYaw = 0, fcPitch = 0;
  const savedGhostPos = new THREE.Vector3();
  let savedGhostRot = 0;
+const savedGhostQuat = new THREE.Quaternion();
  // clientCamera: the single desync camera — what the game renders
  // worldCamera: the real camera rotation/position the server sees
  const clientCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -2689,6 +2690,7 @@ input[type="range"]:hover::-moz-range-thumb {
  			const camMat = new THREE.Matrix4().fromArray(rawMatrix);
  			savedGhostPos.setFromMatrixPosition(camMat);
  			savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
+ 			savedGhostQuat.setFromRotationMatrix(camMat);
  			clientCamera.position.copy(savedGhostPos);
  			clientCamera.quaternion.setFromRotationMatrix(camMat);
  			fcYaw = savedGhostRot;
@@ -2715,23 +2717,10 @@ input[type="range"]:hover::-moz-range-thumb {
  				ghostGroup.visible = true;
         savedGhostPos.set(...selfPos);
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
-        const sx = Math.sin(selfRot._x);
-        const cx = Math.cos(selfRot._x);
-
-        const sy = Math.sin(selfRot._y);
-        const cy = Math.cos(selfRot._y);
-
-        const sz = Math.sin(selfRot._z);
-        const cz = Math.cos(selfRot._z);
-
-        // Forward direction (0, 0, -1) rotated by XYZ Euler
-        const fx = -(sy * cx * cz + sx * sz);
-        const fy = sx * cz - sy * cx * sz;
-        const fz = -(cy * cx);
-
-        const yaw = Math.atan2(fx, -fz);
+ 				const realForward = new THREE.Vector3(0, 0, -1).applyQuaternion(savedGhostQuat);
+ 				const yaw = Math.atan2(realForward.x, -realForward.z);
  				ghostGroup.rotation.set(0, -yaw, 0);
- 				viewArrow.setDirection(new THREE.Vector3(0, fy, -Math.sqrt(fx * fx + fz * fz)).normalize());
+ 				viewArrow.setDirection(realForward.applyQuaternion(ghostGroup.quaternion.clone().invert()));
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
