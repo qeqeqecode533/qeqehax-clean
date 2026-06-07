@@ -1708,7 +1708,8 @@ input[type="range"]:hover::-moz-range-thumb {
  	fcYaw -= e.movementX * 0.002;
  	fcPitch -= e.movementY * 0.002;
  	fcPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fcPitch));
- 	clientCamera.quaternion.setFromEuler(new THREE.Euler(fcPitch, fcYaw, 0, 'YXZ'));
+ 	_tmpEuler.set(fcPitch, fcYaw, 0, 'YXZ');
+ 	clientCamera.quaternion.setFromEuler(_tmpEuler);
  	e.stopImmediatePropagation();
  }, true);
 
@@ -1760,9 +1761,10 @@ input[type="range"]:hover::-moz-range-thumb {
 `;
  document.head.appendChild(canvasStyle);
 
+ const _stMat = new THREE.Matrix4();
  function setTransform(target, transform, isMatrix = true) {
- 	const matrix = new THREE.Matrix4().fromArray(isMatrix ? transform : transform[matrixWorldKey][matrixElKey]);
- 	matrix.decompose(target.position, target.quaternion, target.scale);
+ 	_stMat.fromArray(isMatrix ? transform : transform[matrixWorldKey][matrixElKey]);
+ 	_stMat.decompose(target.position, target.quaternion, target.scale);
  }
 
  const sharedResources = new Set();
@@ -2159,6 +2161,18 @@ input[type="range"]:hover::-moz-range-thumb {
  const dummyLookAt = new THREE.PerspectiveCamera();
  const myDummy = new THREE.PerspectiveCamera();
 
+ const _tmpVec3A = new THREE.Vector3();
+ const _tmpVec3B = new THREE.Vector3();
+ const _tmpVec3C = new THREE.Vector3();
+ const _tmpVec3D = new THREE.Vector3();
+ const _tmpMat4 = new THREE.Matrix4();
+ const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+ const _tmpQuat = new THREE.Quaternion();
+ const _selfPos = new THREE.Vector3();
+ const _lineOrigin = new THREE.Vector3();
+ const _entityPos = new THREE.Vector3();
+ const _freecamPos = new THREE.Vector3();
+
  // Silent aim state
  let originalCameraRotation = new THREE.Euler();
  let isSilentSnapped = false;
@@ -2358,8 +2372,9 @@ const savedGhostQuat = new THREE.Quaternion();
  }
  setInterval(adBlock, 500);
 
- function key2pos(source) {
+ function key2pos(source, out) {
  	const values = Object.values(source);
+ 	if (out) return out.set(values[0], values[1], values[2]);
  	return new THREE.Vector3(values[0], values[1], values[2]);
  }
 
@@ -2385,11 +2400,11 @@ const savedGhostQuat = new THREE.Quaternion();
  	return Math.sqrt(dx * dx + dy * dy + dz * dz);
  }
 
+ const _ypDir = new THREE.Vector3();
  function xyz2YawPitch(camera) {
- 	const direction = new THREE.Vector3();
- 	camera.getWorldDirection(direction);
- 	const yaw = Math.atan2(direction.x, -direction.z);
- 	const pitch = Math.asin(direction.y);
+ 	camera.getWorldDirection(_ypDir);
+ 	const yaw = Math.atan2(_ypDir.x, -_ypDir.z);
+ 	const pitch = Math.asin(_ypDir.y);
  	return {
  		yaw: yaw,
  		pitch: pitch
@@ -2397,15 +2412,16 @@ const savedGhostQuat = new THREE.Quaternion();
  }
 
  const yawPitchDummy = new THREE.PerspectiveCamera();
+ const _ypxDir = new THREE.Vector3();
  function yawPitch2XYZ(cam) {
  	const cosPitch = Math.cos(cam.pitch);
- 	const direction = new THREE.Vector3(
+ 	_ypxDir.set(
  		-Math.sin(cam.yaw) * cosPitch,
  		Math.sin(cam.pitch),
  		-Math.cos(cam.yaw) * cosPitch
  	);
  	yawPitchDummy.position.set(0, 0, 0);
- 	yawPitchDummy.lookAt(direction);
+ 	yawPitchDummy.lookAt(_ypxDir);
  	return {
  		x: yawPitchDummy.rotation.x,
  		y: -yawPitchDummy.rotation.y,
@@ -2476,27 +2492,17 @@ const savedGhostQuat = new THREE.Quaternion();
  	}));
  }
 
+ const _spawnBox1Min = new THREE.Vector3(-28, 5, 82);
+ const _spawnBox1Max = new THREE.Vector3(30, 12, 116);
+ const _spawnBox2Min = new THREE.Vector3(-29, 5, -82);
+ const _spawnBox2Max = new THREE.Vector3(28, 12, -115);
  function isInSpawn(point) {
- 	// Spawn Box 1: from (30, 5, 82) to (-28, 12, 116)
- 	const spawnBox1Min = new THREE.Vector3(-28, 5, 82);
- 	const spawnBox1Max = new THREE.Vector3(30, 12, 116);
-
- 	// Spawn Box 2: from (-29, 5, -82) to (28, 12, -115)
- 	const spawnBox2Min = new THREE.Vector3(-29, 5, -82);
- 	const spawnBox2Max = new THREE.Vector3(28, 12, -115);
-
- 	// Helper: Check if point is inside a single AABB (min → max)
- 	const isInsideBox = (p, min, max) => {
- 		return (
- 			p.x >= min.x && p.x <= max.x &&
- 			p.y >= min.y && p.y <= max.y &&
- 			p.z >= min.z && p.z <= max.z
- 		);
- 	};
-
- 	// Return true if inside EITHER spawn box
- 	return isInsideBox(point, spawnBox1Min, spawnBox1Max) ||
- 		isInsideBox(point, spawnBox2Min, spawnBox2Max);
+ 	const inBox = (p, min, max) =>
+ 		p.x >= min.x && p.x <= max.x &&
+ 		p.y >= min.y && p.y <= max.y &&
+ 		p.z >= min.z && p.z <= max.z;
+ 	return inBox(point, _spawnBox1Min, _spawnBox1Max) ||
+ 		inBox(point, _spawnBox2Min, _spawnBox2Max);
  }
 
  function entityKey(entity) {
@@ -2561,7 +2567,6 @@ const savedGhostQuat = new THREE.Quaternion();
  		fpsCounter.frameTime = currentTime - fpsCounter.lastTime;
  		fpsCounter.lastTime = currentTime;
  	}
- 	let orig = worldCamera.quaternion.clone();
  	if (worldCamera && !isSilentSnapped) {
  		originalCameraRotation.copy(worldCamera.rotation);
  	}
@@ -2661,8 +2666,8 @@ const savedGhostQuat = new THREE.Quaternion();
  	}
 
  	const realRotYawPitch = xyz2YawPitch(worldCamera);
- 	const selfPos = key2pos(worldCamera.position);
-  const selfRot = worldCamera.rotation.clone();
+ 	const selfPos = key2pos(worldCamera.position, _selfPos);
+  const selfRot = worldCamera.rotation;
  	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
  	if (qeqehaxConfig.hackList) {
@@ -2683,44 +2688,46 @@ const savedGhostQuat = new THREE.Quaternion();
  	}
  	hackListElement.style.display = qeqehaxConfig.hackList ? 'block' : 'none';
  	qeqehaxConfig.friends = friends;
- 	let freecamPos;
+ 	const freecamPos = _freecamPos;
  	if (worldCamera && matrixWorldKey && matrixElKey) {
  		if (!qeqehaxConfig.freecam) {
  			const rawMatrix = worldCamera[matrixWorldKey][matrixElKey];
- 			const camMat = new THREE.Matrix4().fromArray(rawMatrix);
- 			savedGhostPos.setFromMatrixPosition(camMat);
- 			savedGhostRot = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').y;
- 			savedGhostQuat.setFromRotationMatrix(camMat);
+ 			_tmpMat4.fromArray(rawMatrix);
+ 			savedGhostPos.setFromMatrixPosition(_tmpMat4);
+ 			_tmpEuler.setFromRotationMatrix(_tmpMat4, 'YXZ');
+ 			savedGhostRot = _tmpEuler.y;
+ 			savedGhostQuat.setFromRotationMatrix(_tmpMat4);
  			clientCamera.position.copy(savedGhostPos);
- 			clientCamera.quaternion.setFromRotationMatrix(camMat);
+ 			clientCamera.quaternion.setFromRotationMatrix(_tmpMat4);
  			fcYaw = savedGhostRot;
- 			fcPitch = new THREE.Euler().setFromRotationMatrix(camMat, 'YXZ').x;
+ 			fcPitch = _tmpEuler.x;
  			ghostGroup.visible = false;
  		} else {
  			if (realMatrixElements) {
- 				const realMat = new THREE.Matrix4().fromArray(Array.from({length: 16}, (_, i) => realMatrixElements[i]));
- 				savedGhostPos.setFromMatrixPosition(realMat);
- 				savedGhostRot = new THREE.Euler().setFromRotationMatrix(realMat, 'YXZ').y;
+ 				_tmpMat4.fromArray(Array.from({length: 16}, (_, i) => realMatrixElements[i]));
+ 				savedGhostPos.setFromMatrixPosition(_tmpMat4);
+ 				savedGhostRot = _tmpEuler.setFromRotationMatrix(_tmpMat4, 'YXZ').y;
  			}
- 			let direction = new THREE.Vector3();
- 			if (fcKeys.w) direction.z -= 1;
- 			if (fcKeys.s) direction.z += 1;
- 			if (fcKeys.a) direction.x -= 1;
- 			if (fcKeys.d) direction.x += 1;
- 			direction.normalize();
- 			direction.applyEuler(new THREE.Euler(0, fcYaw, 0, 'YXZ'));
- 			direction.multiplyScalar(qeqehaxConfig.freecamSpeed);
- 			clientCamera.position.add(direction);
+ 			_tmpVec3A.set(0, 0, 0);
+ 			if (fcKeys.w) _tmpVec3A.z -= 1;
+ 			if (fcKeys.s) _tmpVec3A.z += 1;
+ 			if (fcKeys.a) _tmpVec3A.x -= 1;
+ 			if (fcKeys.d) _tmpVec3A.x += 1;
+ 			_tmpVec3A.normalize();
+ 			_tmpEuler.set(0, fcYaw, 0, 'YXZ');
+ 			_tmpVec3A.applyEuler(_tmpEuler);
+ 			_tmpVec3A.multiplyScalar(qeqehaxConfig.freecamSpeed);
+ 			clientCamera.position.add(_tmpVec3A);
  			if (fcKeys.space) clientCamera.position.y += qeqehaxConfig.freecamSpeed;
  			if (fcKeys.shift) clientCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
         savedGhostPos.set(...selfPos);
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
- 				const realForward = new THREE.Vector3(0, 0, -1).applyQuaternion(savedGhostQuat);
+ 				const realForward = _tmpVec3B.set(0, 0, -1).applyQuaternion(savedGhostQuat);
  				const yaw = Math.atan2(realForward.x, -realForward.z);
  				ghostGroup.rotation.set(0, -yaw, 0);
- 				viewArrow.setDirection(realForward.applyQuaternion(ghostGroup.quaternion.clone().invert()));
+ 				viewArrow.setDirection(realForward.applyQuaternion(_tmpQuat.copy(ghostGroup.quaternion).invert()));
  				ghostGroup.updateMatrixWorld(true);
  			} else {
  				ghostGroup.visible = false;
@@ -2730,11 +2737,11 @@ const savedGhostQuat = new THREE.Quaternion();
  	clientCamera.updateMatrixWorld(true);
 
  	camera.updateMatrixWorld(true);
- 	freecamPos = qeqehaxConfig.freecam ? clientCamera.position.clone() : camera.localToWorld(new THREE.Vector3(0, 0, 0));
- 	let temp1 = camera.position.clone();
- 	camera.position.copy(key2pos(worldCamera.position));
- 	let tppPos = camera.localToWorld(new THREE.Vector3(0, 0, 2));
- 	camera.position.copy(temp1);
+ 	if (qeqehaxConfig.freecam) freecamPos.copy(clientCamera.position);
+ 	_tmpVec3B.copy(camera.position);
+ 	camera.position.copy(key2pos(worldCamera.position, _tmpVec3C));
+ 	let tppPos = camera.localToWorld(_tmpVec3D.set(0, 0, 2));
+ 	camera.position.copy(_tmpVec3B);
  	cube.position.copy(selfPos);
  	if (keyDown('c')) {
  		cube.scale.set(0.5, 0.9, 0.5);
@@ -2829,7 +2836,7 @@ const savedGhostQuat = new THREE.Quaternion();
  	worldCamera.quaternion = undefined;
  	var now = Date.now();
  	const entities = childrenKey ? worldScene[childrenKey][5][childrenKey] : [];
- 	const lineOrigin = camera.localToWorld(new THREE.Vector3(0, 0, -10));
+ 	const lineOrigin = camera.localToWorld(_lineOrigin.set(0, 0, -10));
  	let lineVertexCount = 0;
  	crosshair.position.z = calculateValue(0.02);
  	crosshair2.position.z = calculateValue(qeqehaxConfig.maxAngleInRadians);
@@ -2987,6 +2994,7 @@ const savedGhostQuat = new THREE.Quaternion();
  		return distanceA2 - distanceB2;
  	});
  	let lowestAngle = 1e9;
+ 	const cameraForward = _tmpVec3A.set(0, 0, -1).applyQuaternion(clientCamera.quaternion);
  	let entityIndex = 0;
  	let enemyIndex = 0;
  	let playerCount = 0;
@@ -3011,12 +3019,10 @@ const savedGhostQuat = new THREE.Quaternion();
  			entity.myObject3D.playerMiniMap.visible = false;
  			if (entity.visible) alivePlayerCount++;
  			if (entity.visible && entity.ennemy) aliveEnemyCount++;
- 			const dummy = new THREE.PerspectiveCamera();
- 			dummy.position.copy(clientCamera.position);
- 			dummy.lookAt(new THREE.Vector3(...entity.myObject3D.position.clone()));
- 			const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(clientCamera.quaternion);
- 			const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
- 			let angleDifference = cameraVector.angleTo(targetVector);
+ 			myDummy.position.copy(clientCamera.position);
+ 			myDummy.lookAt(entity.myObject3D.position);
+ 			const targetVector = _tmpVec3B.set(0, 0, -1).applyQuaternion(myDummy.quaternion);
+ 			let angleDifference = cameraForward.angleTo(targetVector);
  			lowestAngle = Math.min(lowestAngle, angleDifference);
  		}
  	});
@@ -3041,6 +3047,7 @@ const savedGhostQuat = new THREE.Quaternion();
  				entity.lastTag = "";
  			}
  			if (entity.myObject3D.dirArrow) entity.myObject3D.dirArrow.visible = false;
+ 			if (entity.hash) entityLastPositions.delete(entity.hash);
  			entity.alive = false;
  			return;
  		} else {
@@ -3121,36 +3128,32 @@ const savedGhostQuat = new THREE.Quaternion();
  			const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, entity.ennemy ? colors.ennemy : colors.player, 0.5, .4);
  			playerMiniMap.add(arrowLookingAt);
  			setTransform(entity.myObject3D, entity, false);
+ 			entity.myObject3D._isEntityObj = true;
  			scene.add(entity.myObject3D);
  		}
  		if (entity.isPlayer) {
- 			entity.myObject3D.box2d.lookAt(camera.position.clone());
- 			if (!entity.lastPosition) {
- 				entity.lastPosition = entity.myObject3D.position.clone();
- 			}
- 			if (!entity.lastPositions) {
- 				entity.lastPositions = [];
- 			} else {
- 				entity.lastPositions.push(entity.lastPosition);
- 			}
- 			if (entity.lastPositions.length > fpsCounter.fps) {
- 				entity.lastPositions.splice(0, entity.lastPositions.length - fpsCounter.fps);
- 			}
+ 			entity.myObject3D.box2d.lookAt(camera.position);
+ 			if (!entity.lastPosition) entity.lastPosition = entity.myObject3D.position.clone();
       if (entityLastPositions.has(entity.hash)) {
         const lastPos = entityLastPositions.get(entity.hash);
-        const instaVel = new THREE.Vector3().subVectors(key2pos(entity.position), lastPos);
+        _tmpVec3B.subVectors(key2pos(entity.position, _tmpVec3C), lastPos);
         if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
-        entity.velocity.lerp(instaVel, 0.7);
-        entity.lastPosition = lastPos;
+        entity.velocity.lerp(_tmpVec3B, 0.7);
+        if (!entity.lastPosition) entity.lastPosition = new THREE.Vector3();
+        entity.lastPosition.copy(lastPos);
+        lastPos.copy(_tmpVec3C);
+      } else {
+        entityLastPositions.set(entity.hash, key2pos(entity.position));
       }
-      entityLastPositions.set(entity.hash, key2pos(entity.position));
  			let mtp = qeqehaxConfig.prediction;
-      if (entity.velocity) entity.predictedTargetPosition = key2pos(entity.position).add(entity.velocity.clone().multiplyScalar(mtp * (fpsCounter.fps / 60)));
-      else {
+      if (!entity.predictedTargetPosition) entity.predictedTargetPosition = new THREE.Vector3();
+      key2pos(entity.position, entity.predictedTargetPosition);
+      if (entity.velocity) {
+        entity.predictedTargetPosition.addScaledVector(entity.velocity, mtp * (fpsCounter.fps / 60));
+      } else {
         const scale = mtp * (fpsCounter.fps / 60);
-        entity.predictedTargetPosition = key2pos(entity.position);
-        const velocity  = entity.predictedTargetPosition.clone().sub(entity.lastPosition);
-        entity.predictedTargetPosition.addScaledVector(velocity, scale);
+        _tmpVec3B.copy(entity.predictedTargetPosition).sub(entity.lastPosition);
+        entity.predictedTargetPosition.addScaledVector(_tmpVec3B, scale);
       }
 
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
@@ -3224,8 +3227,8 @@ const savedGhostQuat = new THREE.Quaternion();
  			if (first && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.isFriend) {
  				first = false;
  				if (aimKey) {
- 					let current = key2pos(entity.position)
- 					let speed = current.y - entity.lastPosition.y;
+ 					key2pos(entity.position, _tmpVec3B);
+ 					let speed = _tmpVec3B.y - entity.lastPosition.y;
  					if (speed >= 0.1 && (qeqehaxConfig.autoHvH === 1 || qeqehaxConfig.autoHvH === 3)) {
  						// Simulate spacebar press
  						document.dispatchEvent(new KeyboardEvent('keydown', {
@@ -3278,7 +3281,7 @@ const savedGhostQuat = new THREE.Quaternion();
  			if (qeqehaxConfig.freecam == 2 && entity.isPlayer && (entity.playerName == specTarg || (entity.index == targetIndex && !spectating))) {
  				if (entity.playerName == specTarg) spectating = true;
  				entity._isSpectated = true;
- 				freecamPos = key2pos(entity.position);
+ 				key2pos(entity.position, freecamPos);
  				freecamPos.y += isSneak ? 0.775 : 1.15;
         let freecamRot = skinnedMesh.skeleton.bones[5];
 
@@ -3288,12 +3291,14 @@ const savedGhostQuat = new THREE.Quaternion();
  				// freecamRot = yawPitch2XYZ(freecamRot);
 
  				if (!qeqehaxConfig.freelook) {
-          const v = ({yaw, pitch}) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-          const vec = v(freecamRot).add(clientCamera.position);
-          clientCamera.lookAt(vec.x, vec.y, vec.z);
- 					camera.position = key2pos(worldCamera.position);
+          _tmpVec3B.set(Math.sin(freecamRot.yaw) * Math.cos(freecamRot.pitch), Math.sin(freecamRot.pitch), -Math.cos(freecamRot.yaw) * Math.cos(freecamRot.pitch));
+          _tmpVec3B.add(clientCamera.position);
+          clientCamera.lookAt(_tmpVec3B.x, _tmpVec3B.y, _tmpVec3B.z);
+ 					key2pos(worldCamera.position, _tmpVec3B);
+ 					camera.position.copy(_tmpVec3B);
  					let forward = isSneak ? -0.25 : -0.15;
- 					let temp = camera.localToWorld(new THREE.Vector3(0, 0, forward));
+ 					_tmpVec3C.set(0, 0, forward);
+ 					let temp = camera.localToWorld(_tmpVec3C);
  					freecamPos.x += temp.x - camera.position.x;
  					freecamPos.y += temp.y - camera.position.y;
  					freecamPos.z += temp.z - camera.position.z;
@@ -3340,9 +3345,8 @@ const savedGhostQuat = new THREE.Quaternion();
  				const showArrow = (qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy)) && !entity._isSpectated;
  				entity.myObject3D.dirArrow.visible = showArrow;
  				if (showArrow) {
- 					const worldDir = new THREE.Vector3();
- 					skinnedMesh.skeleton.bones[5].getWorldDirection(worldDir);
- 					const localDir = worldDir.applyQuaternion(entity.myObject3D.quaternion.clone().invert());
+ 					skinnedMesh.skeleton.bones[5].getWorldDirection(_tmpVec3B);
+ 					const localDir = _tmpVec3B.applyQuaternion(_tmpQuat.copy(entity.myObject3D.quaternion).invert());
  					entity.myObject3D.dirArrow.setDirection(localDir);
  					entity.myObject3D.dirArrow.setLength(qeqehaxConfig.dirArrowLength, 0.4, 0.3);
  					entity.myObject3D.dirArrow.position.y = isSneak ? 0.775 : 1.15;
@@ -3357,9 +3361,8 @@ const savedGhostQuat = new THREE.Quaternion();
  				try {
  					const dirX = entity.myObject3D.position.x - camera.position.x;
  					const dirZ = entity.myObject3D.position.z - camera.position.z;
- 					const camDir = new THREE.Vector3();
- 					camera.getWorldDirection(camDir);
- 					let angle = Math.atan2(dirX, dirZ) - Math.atan2(camDir.x, camDir.z);
+ 					camera.getWorldDirection(_tmpVec3B);
+ 					let angle = Math.atan2(dirX, dirZ) - Math.atan2(_tmpVec3B.x, _tmpVec3B.z);
  					let deg = angle * (180 / Math.PI);
  					if (deg < 0) deg += 360;
  					if (deg > 337.5 || deg <= 22.5) playerArrow = "↑";
@@ -3374,13 +3377,11 @@ const savedGhostQuat = new THREE.Quaternion();
  				window.playerMap.set(entity.playerName, { dist: pDist, color: playerColor, arrow: playerArrow });
  			}
 
- 			const pos = entity.myObject3D.position.clone();
+ 			const pos = _entityPos;
  			if (qeqehaxConfig.prediction > 0) {
- 				pos.x = entity.predictedTargetPosition.x;
- 				pos.y = entity.predictedTargetPosition.y;
- 				pos.z = entity.predictedTargetPosition.z;
+ 				pos.copy(entity.predictedTargetPosition);
  			} else {
- 				pos.copy(key2pos(entity.position));
+ 				key2pos(entity.position, pos);
  			}
  			const shouldUseSneakHeight = isSneak || Date.now() - entity.lastSneak < qeqehaxConfig.standUpDelay;
  			pos.y += shouldUseSneakHeight ? qeqehaxConfig.sneakHeight : qeqehaxConfig.heightLine;
@@ -3391,9 +3392,9 @@ const savedGhostQuat = new THREE.Quaternion();
  				pos.y += Math.min(0.1, (shouldUseSneakHeight ? 0.875 - qeqehaxConfig.sneakHeight : 1.25 - qeqehaxConfig.heightLine));
  			}
  			let maxHeight = shouldUseSneakHeight ? 0.875 : 1.25;
- 			let pos2 = key2pos(entity.position);
- 			if (pos.y > pos2.y + maxHeight) {
- 				pos.y = pos2.y + maxHeight;
+ 			key2pos(entity.position, _tmpVec3B);
+ 			if (pos.y > _tmpVec3B.y + maxHeight) {
+ 				pos.y = _tmpVec3B.y + maxHeight;
  			}
  			if (qeqehaxConfig.showLine === 2 || (qeqehaxConfig.showLine === 1 && (entity.ennemy || entity.friend))) {
  				if (qeqehaxConfig.rainbow) {
@@ -3421,12 +3422,10 @@ const savedGhostQuat = new THREE.Quaternion();
  			if ((shouldAimbot || qeqehaxConfig.showRaycastPoints) && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
  				const distance = pos.distanceTo(selfPos);
  				let target = pos.clone();
- 				const dummy = new THREE.PerspectiveCamera();
- 				dummy.position.copy(clientCamera.position);
- 				dummy.lookAt(target);
- 				const cameraVector = new THREE.Vector3(0, 0, -1).applyQuaternion(clientCamera.quaternion);
- 				const targetVector = new THREE.Vector3(0, 0, -1).applyQuaternion(dummy.quaternion);
- 				const angleDifference = cameraVector.angleTo(targetVector);
+ 				myDummy.position.copy(clientCamera.position);
+ 				myDummy.lookAt(target);
+ 				_tmpVec3B.set(0, 0, -1).applyQuaternion(myDummy.quaternion);
+ 				const angleDifference = cameraForward.angleTo(_tmpVec3B);
  				const maxAngle = qeqehaxConfig.aimRadius ? qeqehaxConfig.maxAngleInRadians : Math.PI;
  				if (angleDifference < maxAngle) {
  					if (currentPriority > aimbotTarget.priority || (currentPriority === aimbotTarget.priority && angleDifference < aimbotTarget.angleDifference)) {
@@ -3434,7 +3433,7 @@ const savedGhostQuat = new THREE.Quaternion();
  						if (!visible) {
  							if (isRaycastFrame) {
  								const centerTarget = target.clone();
- 								const rayDir = new THREE.Vector3().subVectors(target, selfPos).normalize();
+ 								const rayDir = _tmpVec3C.subVectors(target, selfPos).normalize();
  								raycaster.set(selfPos, rayDir);
  								let behindBlock = false;
  								let totalHits = 0;
@@ -3507,7 +3506,8 @@ const savedGhostQuat = new THREE.Quaternion();
  					}
  				}
  			}
- 			entity.lastPosition = entity.myObject3D.position.clone();
+ 			if (!entity.lastPosition) entity.lastPosition = new THREE.Vector3();
+ 			entity.lastPosition.copy(entity.myObject3D.position);
  		} else if (entity.isItem && qeqehaxConfig.showItems && itemLimit > 0) {
  			itemLimit--;
  			if (!entity.itemBox) {
@@ -3789,12 +3789,13 @@ const savedGhostQuat = new THREE.Quaternion();
  	const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 2));
  	let targetDistance = -1;
  	if (shouldTrigger) {
-    const tempCam = camera.clone();
+    _tmpVec3B.copy(camera.position);
+    _tmpEuler.copy(camera.rotation);
     camera.rotation.copy(worldCamera.rotation);
     camera.position.copy(selfPos);
- 		raycaster.set(selfPos, camera.getWorldDirection(new THREE.Vector3()));
-    camera.rotation.copy(tempCam.rotation);
-    camera.position.copy(tempCam.position);
+ 		raycaster.set(selfPos, camera.getWorldDirection(_tmpVec3C));
+    camera.rotation.copy(_tmpEuler);
+    camera.position.copy(_tmpVec3B);
  		let hasHit = false;
  		for (const entity of entities) {
  			if (!entity.myObject3D.visible) continue;
@@ -3941,9 +3942,10 @@ const savedGhostQuat = new THREE.Quaternion();
 
  	const childrenToRemove = [];
  	scene.children.forEach(child => {
- 		let temp = child.itemBox || child.blockBox || child.renderBox;
- 		if ((child.visible === false && child.type === 'Object3D' && temp)) {
- 			childrenToRemove.push(child);
+ 		if (child.visible === false && child.type === 'Object3D') {
+ 			if (child.itemBox || child.blockBox || child.renderBox || child._isEntityObj) {
+ 				childrenToRemove.push(child);
+ 			}
  		}
  		if (child.type === 'Object3D') {
  			child.visible = false;
