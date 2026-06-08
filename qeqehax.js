@@ -3895,6 +3895,12 @@ const savedGhostQuat = new THREE.Quaternion();
  	line.geometry.setDrawRange(0, lineVertexCount);
  	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0 || (qeqehaxConfig.markPosition && window.savedMarks.some(m => m.active));
 
+ 	if (qeqehaxConfig.freecam) {
+ 		clientCamera.updateMatrixWorld(true);
+ 		camera.position.copy(clientCamera.position);
+ 		camera.quaternion.copy(clientCamera.quaternion);
+ 		camera.updateMatrixWorld(true);
+ 	}
  	renderer.render(scene, camera);
 
  	// Minimap — layers handle render exclusion, but we still reset item visibility
