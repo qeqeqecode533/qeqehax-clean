@@ -2718,26 +2718,22 @@ const savedGhostQuat = new THREE.Quaternion();
  			fcPitch = _tmpEuler.x;
  			ghostGroup.visible = false;
  		} else {
- 			if (realMatrixElements) {
- 				_tmpMat4.fromArray(Array.from({length: 16}, (_, i) => realMatrixElements[i]));
- 				savedGhostPos.setFromMatrixPosition(_tmpMat4);
- 				savedGhostRot = _tmpEuler.setFromRotationMatrix(_tmpMat4, 'YXZ').y;
+ 			if (qeqehaxConfig.freecam !== 2) {
+ 				_tmpVec3A.set(0, 0, 0);
+ 				if (fcKeys.w) _tmpVec3A.z -= 1;
+ 				if (fcKeys.s) _tmpVec3A.z += 1;
+ 				if (fcKeys.a) _tmpVec3A.x -= 1;
+ 				if (fcKeys.d) _tmpVec3A.x += 1;
+ 				_tmpVec3A.normalize();
+ 				_tmpEuler.set(0, fcYaw, 0, 'YXZ');
+ 				_tmpVec3A.applyEuler(_tmpEuler);
+ 				_tmpVec3A.multiplyScalar(qeqehaxConfig.freecamSpeed);
+ 				clientCamera.position.add(_tmpVec3A);
+ 				if (fcKeys.space) clientCamera.position.y += qeqehaxConfig.freecamSpeed;
+ 				if (fcKeys.shift) clientCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			}
- 			_tmpVec3A.set(0, 0, 0);
- 			if (fcKeys.w) _tmpVec3A.z -= 1;
- 			if (fcKeys.s) _tmpVec3A.z += 1;
- 			if (fcKeys.a) _tmpVec3A.x -= 1;
- 			if (fcKeys.d) _tmpVec3A.x += 1;
- 			_tmpVec3A.normalize();
- 			_tmpEuler.set(0, fcYaw, 0, 'YXZ');
- 			_tmpVec3A.applyEuler(_tmpEuler);
- 			_tmpVec3A.multiplyScalar(qeqehaxConfig.freecamSpeed);
- 			clientCamera.position.add(_tmpVec3A);
- 			if (fcKeys.space) clientCamera.position.y += qeqehaxConfig.freecamSpeed;
- 			if (fcKeys.shift) clientCamera.position.y -= qeqehaxConfig.freecamSpeed;
  			if (qeqehaxConfig.ghostEsp) {
  				ghostGroup.visible = true;
-        savedGhostPos.set(...selfPos);
  				ghostGroup.position.set(savedGhostPos.x, savedGhostPos.y - 1.4, savedGhostPos.z);
  				const realForward = _tmpVec3B.set(0, 0, -1).applyQuaternion(savedGhostQuat);
  				const yaw = Math.atan2(realForward.x, -realForward.z);
