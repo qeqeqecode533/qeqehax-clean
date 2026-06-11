@@ -260,7 +260,7 @@
  window.playerMap = new Map();
  window.nearbyItemCounts = new Map();
  window.radarMode = 'players';
- window.tracedItemKeys = new Set();
+ window.tracedItemKeys = new Map();
 
  function resolveWeaponName(totalHeldSize) {
  	if (unarmedSizes.includes(totalHeldSize)) return "UNARMED";
@@ -348,10 +348,13 @@
 
  window.toggleItemTracer = function(key, tierColor) {
  	let filterKey = tierColor ? `${key}_${tierColor}` : key;
- 	if (window.tracedItemKeys.has(filterKey)) {
- 		window.tracedItemKeys.delete(filterKey);
+ 	let current = window.tracedItemKeys.get(filterKey);
+ 	if (current === undefined) {
+ 		window.tracedItemKeys.set(filterKey, 2);
+ 	} else if (current === 2) {
+ 		window.tracedItemKeys.set(filterKey, 0);
  	} else {
- 		window.tracedItemKeys.add(filterKey);
+ 		window.tracedItemKeys.delete(filterKey);
  	}
  };
 
@@ -3657,11 +3660,10 @@ const savedGhostQuat = new THREE.Quaternion();
  				entity.lastTag = "";
  			}
  			setTransform(entity.itemBox, entity, false);
- 			entity.itemBox.visible = true;
- 			let shouldTrace = false;
+ 			let itemMode = 1;
  			if (foundKey && voxelCount !== 0) {
  				if (window.tracedItemKeys.has(foundKey)) {
- 					shouldTrace = true;
+ 					itemMode = window.tracedItemKeys.get(foundKey);
  				} else {
  					let tHex = targetStr.toLowerCase();
  					let uiColor = tHex;
@@ -3671,11 +3673,12 @@ const savedGhostQuat = new THREE.Quaternion();
  					else if (tHex === '#ffaa00' || tHex === '#f1c40f' || tHex === '#ffff00') uiColor = '#f1c40f';
  					else if (tHex !== '#ffffff' && tHex !== '#aaaaaa') uiColor = '#ff0000';
  					if (window.tracedItemKeys.has(`${foundKey}_${uiColor}`)) {
- 						shouldTrace = true;
+ 						itemMode = window.tracedItemKeys.get(`${foundKey}_${uiColor}`);
  					}
  				}
  			}
- 			if (shouldTrace) {
+ 			entity.itemBox.visible = itemMode > 0;
+ 			if (itemMode === 2) {
  				let r = (targetHex >> 16 & 255) / 255;
  				let g = (targetHex >> 8 & 255) / 255;
  				let b = (targetHex & 255) / 255;
@@ -3893,7 +3896,7 @@ const savedGhostQuat = new THREE.Quaternion();
  	line.geometry.attributes.position.needsUpdate = true;
  	line.geometry.attributes.color.needsUpdate = true;
  	line.geometry.setDrawRange(0, lineVertexCount);
- 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || window.tracedItemKeys.size > 0 || (qeqehaxConfig.markPosition && window.savedMarks.some(m => m.active));
+ 	line.visible = qeqehaxConfig.showLine || (qeqehaxConfig.freecam && qeqehaxConfig.ghostTracers) || Array.from(window.tracedItemKeys.values()).includes(2) || (qeqehaxConfig.markPosition && window.savedMarks.some(m => m.active));
 
  	if (qeqehaxConfig.freecam) {
  		clientCamera.updateMatrixWorld(true);
@@ -4045,14 +4048,14 @@ const savedGhostQuat = new THREE.Quaternion();
  		}
  	} else if (window.radarMode === 'items') {
  		html += `<div style="margin-bottom: 8px; width: 100%;">
- 			<button onclick="window.resetTracers()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0;">DISABLE ALL TRACERS</button>
+ 			<button onclick="window.resetTracers()" style="width: 100%; background: rgba(255, 0, 0, 0.2); color: #ff4444; border: 1px solid #ff0000; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 10px; padding: 4px 0;">RESET ALL ITEMS</button>
  		</div>`;
  		for (const key in window.globalItemDict) {
  			const itemDef = window.globalItemDict[key];
  			const count = window.nearbyItemCounts.get(key) || 0;
- 			const isTraced = window.tracedItemKeys.has(key);
- 			const btnColor = isTraced ? "#2dd000" : "rgba(0, 51, 102, 0.7)";
- 			const btnText = isTraced ? "ON" : "OFF";
+ 			const itemState = window.tracedItemKeys.get(key);
+ 			const btnColor = itemState === 0 ? "rgba(102, 0, 0, 0.7)" : itemState === 2 ? "#ff8800" : "#2dd000";
+ 			const btnText = itemState === 0 ? "OFF" : itemState === 2 ? "TRC" : "ON";
  			const itemColor = itemDef.str || "#ffffff";
  			const opacity = count > 0 ? "1" : "0.5";
  			const countHtml = count > 0 ? `<span style="color:#00ff00;">[${count}]</span>` : `<span style="color:#555;">[0]</span>`;
@@ -4060,7 +4063,7 @@ const savedGhostQuat = new THREE.Quaternion();
  			const isWeapon = (nameUpper.includes("RIFLE") || nameUpper.includes("GUN") || nameUpper.includes("PISTOL") || nameUpper.includes("SMG") || nameUpper.includes("SNIPER") || nameUpper.includes("REVOLVER") || nameUpper.includes("SHOVEL")) && !nameUpper.includes("AMMO");
  			html += `<div class="radar-row" style="flex-direction: column; align-items: stretch; opacity: ${opacity};">
  				<div style="display: flex; align-items: center; width: 100%;">
- 					<button onmousedown="window.toggleItemTracer('${key}')" style="margin-right: 6px; background: ${btnColor}; color: white; border: 1px solid ${itemColor}; border-radius: 4px; width: 24px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">${btnText}</button>
+ 					<button onmousedown="window.toggleItemTracer('${key}')" style="margin-right: 6px; background: ${btnColor}; color: white; border: 1px solid ${itemColor}; border-radius: 4px; width: 30px; height: 20px; cursor: pointer; font-size: 9px; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">${btnText}</button>
  					<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; color:${itemColor}; font-size:11px;">${itemDef.name}</span>
  					<span class="dist-text" style="font-size:11px;">${countHtml}</span>
  				</div>`;
@@ -4075,8 +4078,11 @@ const savedGhostQuat = new THREE.Quaternion();
  				html += `<div style="display:flex; gap:3px; margin-left: 30px; margin-top: 3px;">`;
  				tiers.forEach(t => {
  					const fKey = `${key}_${t.color}`;
- 					const isActive = window.tracedItemKeys.has(fKey);
- 					html += `<button onmousedown="window.toggleItemTracer('${key}', '${t.color}')" style="background:${isActive ? t.color : 'transparent'}; color:${isActive ? '#fff' : t.color}; border:1px solid ${t.color}; border-radius:3px; font-size:9px; font-weight:bold; padding:1px 3px; cursor:pointer;">${t.name}</button>`;
+ 					const tierState = window.tracedItemKeys.get(fKey);
+ 					const tierBg = tierState === 0 ? 'rgba(102,0,0,0.7)' : tierState === 2 ? t.color : 'transparent';
+ 					const tierFg = tierState === 0 ? '#ff6666' : tierState === 2 ? '#fff' : t.color;
+ 					const tierLabel = tierState === 0 ? 'X' : tierState === 2 ? '✓' : t.name;
+ 					html += `<button onmousedown="window.toggleItemTracer('${key}', '${t.color}')" style="background:${tierBg}; color:${tierFg}; border:1px solid ${t.color}; border-radius:3px; font-size:9px; font-weight:bold; padding:1px 3px; cursor:pointer;">${tierLabel}</button>`;
  				});
  				html += `</div>`;
  			}
