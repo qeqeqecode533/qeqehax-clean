@@ -1695,7 +1695,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  // Freecam WASD key interception (capture phase, blocks game input)
  window.addEventListener('keydown', (e) => {
- 	if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+ 	if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) return;
  	if (qeqehaxConfig.freecam) {
  		if (e.code === 'KeyW') { fcKeys.w = true; e.stopImmediatePropagation(); }
  		if (e.code === 'KeyA') { fcKeys.a = true; e.stopImmediatePropagation(); }
@@ -1707,6 +1707,15 @@ input[type="range"]:hover::-moz-range-thumb {
  }, true);
  window.addEventListener('keyup', (e) => {
  	if (qeqehaxConfig.freecam) {
+ 		if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) {
+ 			if (e.code === 'KeyW') fcKeys.w = false;
+ 			if (e.code === 'KeyA') fcKeys.a = false;
+ 			if (e.code === 'KeyS') fcKeys.s = false;
+ 			if (e.code === 'KeyD') fcKeys.d = false;
+ 			if (e.code === 'Space') fcKeys.space = false;
+ 			if (e.code === 'ShiftLeft') fcKeys.shift = false;
+ 			return;
+ 		}
  		if (fcPassthrough.has(e.code)) {
  			fcPassthrough.delete(e.code);
  			if (e.code === 'KeyW') fcKeys.w = false;
@@ -4021,7 +4030,7 @@ const savedGhostQuat = new THREE.Quaternion();
 
  // Anti-AFK
  setInterval(() => {
- 	if (qeqehaxConfig.antiAFK) {
+ 	if (qeqehaxConfig.antiAFK && !qeqehaxConfig.freecam) {
  		document.dispatchEvent(new KeyboardEvent('keydown', {
  			keyCode: 87
  		}));
