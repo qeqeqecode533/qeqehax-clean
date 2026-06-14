@@ -927,13 +927,8 @@
  		},
  		{
  			type: 'button',
- 			label: 'Add Friend',
- 			action: addFriend
- 		},
- 		{
- 			type: 'button',
- 			label: 'Remove Friend',
- 			action: removeFriend
+ 			label: 'Manage Friends',
+ 			action: openFriendsPanel
  		},
  		{
  			type: 'button',
@@ -1221,49 +1216,97 @@
  	localStorage.removeItem('qeqehax');
  }
 
- function addFriend() {
- 	const friendName = window.prompt("Enter name of friend to add:");
- 	if (friendName) {
- 		qeqehaxConfig.friends.push(friendName);
- 		friends = qeqehaxConfig.friends;
- 		saveConfig();
- 	}
+ let friendsPanelInterval = null;
+
+ function openFriendsPanel() {
+ 	if (document.getElementById('friends-panel')) return;
+ 	const panel = document.createElement('div');
+ 	panel.className = 'gui-panel';
+ 	panel.id = 'friends-panel';
+ 	panel.style.left = '400px';
+ 	panel.style.top = '100px';
+ 	panel.style.width = '260px';
+ 	panel.innerHTML = `<div class="title" style="display:flex; justify-content:space-between; align-items:center;">
+ 		<span>Manage Friends</span>
+ 		<span id="friends-close" style="cursor:pointer; color:#ff4444; font-size:14px; padding:0 4px;">✕</span>
+ 	</div>
+ 	<div style="display:flex; gap:4px; margin-bottom:8px;">
+ 		<input type="text" id="friends-search" placeholder="Search..." style="flex:1; background:rgba(0,0,0,0.4); border:1px solid #335; color:#e6f0ff; border-radius:4px; padding:4px 6px; font-size:11px; outline:none;">
+ 		<select id="friends-filter" style="background:rgba(0,0,0,0.4); border:1px solid #335; color:#e6f0ff; border-radius:4px; padding:4px 2px; font-size:10px; outline:none;">
+ 			<option value="all">Show All</option>
+ 			<option value="friends">Show Friends</option>
+ 			<option value="others">Show Others</option>
+ 		</select>
+ 	</div>
+ 	<div id="friends-list" style="max-height:400px; overflow-y:auto; overflow-x:hidden; font-size:12px; color:#e6f0ff;"></div>`;
+ 	guiContainer.appendChild(panel);
+ 	makeDraggable(panel);
+ 	panel.querySelector('#friends-close').addEventListener('mousedown', closeFriendsPanel);
+ 	panel.querySelector('#friends-search').addEventListener('input', updateFriendsList);
+ 	panel.querySelector('#friends-filter').addEventListener('change', updateFriendsList);
+ 	updateFriendsList();
+ 	friendsPanelInterval = setInterval(updateFriendsList, 500);
  }
 
- function removeFriend() {
- 	let friendList = "";
- 	for (let i = 0; i < qeqehaxConfig.friends.length; i++) {
- 		friendList += qeqehaxConfig.friends[i];
- 		friendList += "(" + i + ")";
- 		if (i != qeqehaxConfig.friends.length - 1) {
- 			friendList += ", ";
+ function closeFriendsPanel() {
+ 	const panel = document.getElementById('friends-panel');
+ 	if (panel) panel.remove();
+ 	if (friendsPanelInterval) { clearInterval(friendsPanelInterval); friendsPanelInterval = null; }
+ }
+
+ function updateFriendsList() {
+ 	const list = document.getElementById('friends-list');
+ 	if (!list) return;
+ 	const search = (document.getElementById('friends-search')?.value || '').toLowerCase();
+ 	const filter = document.getElementById('friends-filter')?.value || 'all';
+ 	const entries = [];
+ 	if (window.playerMap) {
+ 		for (const [name, data] of window.playerMap.entries()) {
+ 			entries.push({ name, dist: data.dist, isFriend: qeqehaxConfig.friends.includes(name) });
  		}
  	}
- 	window.alert(friendList);
- 	let itemToRemove = window.prompt("Enter name or index of friend to remove:");
- 	let removed;
- 	if (itemToRemove === null) {
- 		window.alert("Removal canceled.");
+ 	if (filter === 'friends') {
+ 		qeqehaxConfig.friends.forEach(name => {
+ 			if (!entries.some(e => e.name === name)) {
+ 				entries.push({ name, dist: null, isFriend: true });
+ 			}
+ 		});
+ 	}
+ 	const filtered = entries.filter(e => {
+ 		if (search && !e.name.toLowerCase().includes(search)) return false;
+ 		if (filter === 'friends') return e.isFriend;
+ 		if (filter === 'others') return !e.isFriend;
+ 		return true;
+ 	}).sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999));
+ 	if (filtered.length === 0) {
+ 		list.innerHTML = '<div style="color:#ffcc00; font-size:11px; text-align:center; padding:8px;">No players found</div>';
  		return;
  	}
- 	let index = parseInt(itemToRemove, 10);
- 	if (!isNaN(index) && index >= 0 && index < qeqehaxConfig.friends.length) {
- 		removed = qeqehaxConfig.friends.splice(index, 1);
- 	} else {
- 		for (let i = 0; i < qeqehaxConfig.friends.length; i++) {
- 			if (qeqehaxConfig.friends[i] === itemToRemove) {
- 				removed = qeqehaxConfig.friends.splice(i, 1);
- 				break;
+ 	let html = '';
+ 	filtered.forEach(e => {
+ 		const distText = e.dist !== null ? `${e.dist}m` : '—';
+ 		const checked = e.isFriend ? 'checked' : '';
+ 		const color = e.isFriend ? '#4444ff' : '#e6f0ff';
+ 		html += `<div class="radar-row" style="color:${color}; display:flex; align-items:center; margin-bottom:4px; padding:2px 4px;">
+ 			<span style="flex-grow:1; overflow:hidden; text-overflow:ellipsis; font-weight:bold; font-size:11px;">${e.name}</span>
+ 			<span style="margin-left:auto; color:#00ffff; font-size:11px; font-weight:bold; margin-right:8px;">${distText}</span>
+ 			<input type="checkbox" ${checked} data-friend-name="${e.name}" style="cursor:pointer; flex-shrink:0;">
+ 		</div>`;
+ 	});
+ 	list.innerHTML = html;
+ 	list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+ 		cb.addEventListener('change', (ev) => {
+ 			const name = ev.target.dataset.friendName;
+ 			if (ev.target.checked) {
+ 				if (!qeqehaxConfig.friends.includes(name)) qeqehaxConfig.friends.push(name);
+ 			} else {
+ 				const idx = qeqehaxConfig.friends.indexOf(name);
+ 				if (idx !== -1) qeqehaxConfig.friends.splice(idx, 1);
  			}
- 		}
- 	}
- 	if (removed && removed.length > 0) {
- 		window.alert(removed[0] + " is removed from friend list.");
- 	} else {
- 		window.alert(itemToRemove + " not found.");
- 	}
- 	friends = qeqehaxConfig.friends;
- 	saveConfig();
+ 			friends = qeqehaxConfig.friends;
+ 			saveConfig();
+ 		});
+ 	});
  }
 
  function saveConfig() {
@@ -1291,7 +1334,7 @@
  	let isDragging = false;
  	let startX, startY;
  	element.addEventListener('mousedown', (e) => {
- 		if (e.target.className === 'title') {
+ 		if (e.target.closest('.title') && !e.target.closest('[id$="-close"]')) {
  			isDragging = true;
  			startX = e.clientX - element.offsetLeft;
  			startY = e.clientY - element.offsetTop;
