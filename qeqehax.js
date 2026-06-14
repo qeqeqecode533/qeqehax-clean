@@ -3154,7 +3154,7 @@ const savedGhostQuat = new THREE.Quaternion();
  				entity.isItem = true;
  			}
  		}
- 		if ((!entity.logged || entity.friend != isFriend(entity)) && isPlayer(entity)) {
+ 		if (!entity.logged && isPlayer(entity)) {
  			const skinnedMesh = entity[childrenKey][1][childrenKey][3];
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
  			entity.isPlayer = true;
@@ -3163,10 +3163,8 @@ const savedGhostQuat = new THREE.Quaternion();
  			entity.friend = isFriend(entity);
  			const sprite = createSprite(entity.playerName, colors.friend);
  			sprite.layers.set(LAYER_MAIN_ONLY);
- 			if (!entity.myObject3D.sprite) {
- 				entity.myObject3D.add(sprite);
- 				entity.myObject3D.sprite = sprite;
- 			}
+ 			entity.myObject3D.add(sprite);
+ 			entity.myObject3D.sprite = sprite;
  			const playerMesh = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
  			playerMesh.layers.set(LAYER_MAIN_ONLY);
  			entity.myObject3D.add(playerMesh);
@@ -3217,6 +3215,28 @@ const savedGhostQuat = new THREE.Quaternion();
  			setTransform(entity.myObject3D, entity, false);
  			entity.myObject3D._isEntityObj = true;
  			scene.add(entity.myObject3D);
+ 		}
+ 		if (entity.isPlayer && entity.friend !== isFriend(entity)) {
+ 			entity.friend = isFriend(entity);
+ 			entity.ennemy = isEnnemy(entity);
+ 			const mMat = entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player;
+ 			const oMat = entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player;
+ 			const bMat = entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player;
+ 			entity.myObject3D.playerMesh.material = mMat;
+ 			entity.myObject3D.playerMiniMap.material = mMat;
+ 			entity.myObject3D.outline.material = oMat;
+ 			entity.myObject3D.playerWireframe.material = oMat;
+ 			entity.myObject3D.box2d.material = oMat;
+ 			entity.myObject3D.boxMesh.material = bMat;
+ 			entity.myObject3D.triggerMesh.material = bMat;
+ 			entity.myObject3D.dirArrow.setColor(entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player);
+ 			if (entity.myObject3D.nameSprite) {
+ 				entity.myObject3D.nameSprite.material.map.dispose();
+ 				entity.myObject3D.nameSprite.material.dispose();
+ 				entity.myObject3D.remove(entity.myObject3D.nameSprite);
+ 				entity.myObject3D.nameSprite = null;
+ 				entity.myObject3D.lastNameString = null;
+ 			}
  		}
  		if (entity.isPlayer) {
  			entity.myObject3D.box2d.lookAt(camera.position);
@@ -3286,7 +3306,7 @@ const savedGhostQuat = new THREE.Quaternion();
  						entity.myObject3D.nameSprite.material.dispose();
  						entity.myObject3D.remove(entity.myObject3D.nameSprite);
  					}
- 					const wSprite = makeTextSprite(fullTextString, entity.ennemy ? "#ff3333" : "#33ff33");
+ 					const wSprite = makeTextSprite(fullTextString, entity.ennemy ? "#ff3333" : entity.friend ? "#3333ff" : "#33ff33");
  					wSprite.layers.set(LAYER_MAIN_ONLY);
  					entity.myObject3D.add(wSprite);
  					entity.myObject3D.nameSprite = wSprite;
