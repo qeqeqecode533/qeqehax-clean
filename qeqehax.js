@@ -3149,9 +3149,9 @@ const savedGhostQuat = new THREE.Quaternion();
  			return;
  		}
  		if (!entity.logged) {
- 			entity.logged = true;
  			if (isItem(entity)) {
  				entity.isItem = true;
+ 				entity.logged = true;
  			}
  		}
  		if (!entity.logged && isPlayer(entity)) {
