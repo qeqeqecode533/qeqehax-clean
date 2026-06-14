@@ -112,6 +112,7 @@
  	});
  	document.addEventListener('mousemove', (e) => {
  		if (isDragging) {
+ 			element.style.right = '';
  			element.style.left = `${e.clientX - startX}px`;
  			element.style.top = `${e.clientY - startY}px`;
  		}
