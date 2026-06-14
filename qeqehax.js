@@ -976,7 +976,8 @@
 
  	// Reset hack list position
  	hackListElement.style.top = '30%';
- 	hackListElement.style.left = '0px';
+ 	hackListElement.style.left = '';
+ 	hackListElement.style.right = '0px';
 
  	// Reset GUI panels
  	document.querySelectorAll('.gui-panel').forEach((panel, index) => {
