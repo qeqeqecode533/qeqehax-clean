@@ -207,7 +207,8 @@
  	showRaycastPoints: false,
  	markPosition: false,
  	targetOrder: 0,
- 	smartTargeting: true
+ 	smartTargeting: true,
+ 	autoReload: false
  };
 
  window.globalItemDict = {
@@ -418,6 +419,11 @@
  			type: 'checkbox',
  			label: 'Fast Reload',
  			key: 'fastReload'
+ 		},
+ 		{
+ 			type: 'checkbox',
+ 			label: 'Auto Reload',
+ 			key: 'autoReload'
  		},
  		{
  			type: 'slider',
@@ -2551,6 +2557,7 @@ const savedGhostQuat = new THREE.Quaternion();
  window.specTarg = '';
  const entityLastPositions = new Map();
  let lastFov = 60;
+ let lastAmmo = -1;
  let raycastFrame = 0;
 
  const blockColors = {
@@ -2846,6 +2853,17 @@ const savedGhostQuat = new THREE.Quaternion();
  			}, 150);
  			twerkActive = 0;
  		}
+ 	}
+ 	if (qeqehaxConfig.autoReload && elements.ammo) {
+ 		const ammoMatch = elements.ammo.textContent.match(/Ammo:\s*(\d+)/);
+ 		const currentAmmo = ammoMatch ? parseInt(ammoMatch[1], 10) : -1;
+ 		if (currentAmmo === 0 && lastAmmo > 0) {
+ 			document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', keyCode: 82, code: 'KeyR', bubbles: true }));
+ 			setTimeout(() => {
+ 				document.dispatchEvent(new KeyboardEvent('keyup', { key: 'r', keyCode: 82, code: 'KeyR', bubbles: true }));
+ 			}, 50);
+ 		}
+ 		lastAmmo = currentAmmo;
  	}
  	worldCamera.quaternion = undefined;
  	var now = Date.now();
