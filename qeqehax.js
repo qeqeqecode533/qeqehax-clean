@@ -1648,14 +1648,18 @@ input[type="range"]:hover::-moz-range-thumb {
  			window.savedMarks.push({ id: id, pos: pos, sprite: sprite, active: true, name: pointName, isLocked: false });
  		}
  	}
+  const switched = N => (N && N >= 1 && N <= 5);
+  if (switched(e.key)) configChanged = true;
  	if (configChanged) {
  		saveConfig(); // Save the updated config
- 		updateGUI(); // Refresh the GUI to reflect the new config
+    updateGui(); // Refresh the GUI to reflect the new config
  	}
  });
 
  // No-recoil
  let foundRecoil = false;
+ let isShootFrame = false;
+ let bulletsFired = 0;
  const arrayPushHandler = {
  	apply: function(target, thisArg, argumentsList) {
  		if (!foundRecoil && argumentsList.length === 1) {
@@ -1667,9 +1671,20 @@ input[type="range"]:hover::-moz-range-thumb {
  						if (item[key] === 0.3) {
  							console.log('Recoil key found', key);
  							foundRecoil = true;
+              let last = performance.now();
  							Object.defineProperty(Object.prototype, key, {
  								get: () => {
- 									if (qeqehaxConfig.noRecoil === 2) throw ("pdlmac");
+                  let diff = Math.abs(performance.now() - last - fpsCounter.frameTime);
+                  if (diff > fpsCounter.frameTime && qeqehaxConfig.noRecoil !== 2) {
+                    isShootFrame = true;
+                    bulletsFired++;
+                  }
+                  last = performance.now();
+                  if (qeqehaxConfig.noRecoil === 2) {
+                    isShootFrame = true
+                    bulletsFired++;
+                    throw ("pdlmac");
+                  }
  									return qeqehaxConfig.noRecoil != 0 ? 0 : item[key];
  								},
  								set: () => {}
@@ -2729,7 +2744,11 @@ const savedGhostQuat = new THREE.Quaternion();
       const img = doc.querySelector("img");
       if (img && qeqehaxConfig.autoGunMode) {
         const src = img.getAttribute("src").slice(0, 128);
-        qeqehaxConfig.gunDelay = gunModeMap.get(src) || 0;
+        if (qeqehaxConfig.gunDelay !== gunModeMap.get(src)) {
+          qeqehaxConfig.gunDelay = gunModeMap.get(src) || 0;
+          saveConfig();
+          updateGUI();
+        }
       }
     }
  	}
@@ -4083,6 +4102,7 @@ const savedGhostQuat = new THREE.Quaternion();
  	} else {
  		setTransform(camera, worldCamera, false);
  	}
+  isShootFrame = false;
  }
  window.addEventListener('resize', () => {
  	renderer.setSize(window.innerWidth, window.innerHeight);
