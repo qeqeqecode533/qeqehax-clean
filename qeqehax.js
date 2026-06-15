@@ -1312,6 +1312,7 @@
  function saveConfig() {
  	updateGUI();
  	localStorage.setItem('qeqehax', JSON.stringify(qeqehaxConfig));
+ 	hackListDirty = true;
  }
 
  // Load saved config
@@ -2250,6 +2251,9 @@ input[type="range"]:hover::-moz-range-thumb {
  const _lineOrigin = new THREE.Vector3();
  const _entityPos = new THREE.Vector3();
  const _freecamPos = new THREE.Vector3();
+ const _tmpDistVec = new THREE.Vector3();
+ const _tmpBlockPos = new THREE.Vector3();
+ const _tmpTriggerPos = new THREE.Vector3();
 
  // Silent aim state
  let originalCameraRotation = new THREE.Euler();
@@ -2450,31 +2454,34 @@ const savedGhostQuat = new THREE.Quaternion();
  }
  setInterval(adBlock, 500);
 
+ let _posKeys = null;
  function key2pos(source, out) {
- 	const values = Object.values(source);
- 	if (out) return out.set(values[0], values[1], values[2]);
- 	return new THREE.Vector3(values[0], values[1], values[2]);
+ 	if (!_posKeys) _posKeys = Object.keys(source);
+ 	const a = source[_posKeys[0]], b = source[_posKeys[1]], c = source[_posKeys[2]];
+ 	if (out) return out.set(a, b, c);
+ 	return new THREE.Vector3(a, b, c);
  }
 
  const cube = new THREE.Mesh(boxPlayerGeometry, boxMeshMats.self);
  cube.layers.set(LAYER_MAIN_ONLY);
  scene.add(cube);
 
+ let _pos2Keys = null;
  function pos2key(obj, pos) {
- 	const keys = Object.keys(obj);
+ 	if (!_pos2Keys) _pos2Keys = Object.keys(obj);
  	return {
- 		[keys[0]]: pos.x,
- 		[keys[1]]: pos.y,
- 		[keys[2]]: pos.z
+ 		[_pos2Keys[0]]: pos.x,
+ 		[_pos2Keys[1]]: pos.y,
+ 		[_pos2Keys[2]]: pos.z
  	};
  }
 
  function getDist(camPos, tarPos, isChunk) {
- 	const pos = key2pos(tarPos);
+ 	key2pos(tarPos, _tmpDistVec);
  	const offset = isChunk ? 8 : 0;
- 	const dx = pos.x - offset - camPos.x;
- 	const dy = pos.y - offset - camPos.y;
- 	const dz = pos.z - offset - camPos.z;
+ 	const dx = _tmpDistVec.x - offset - camPos.x;
+ 	const dy = _tmpDistVec.y - offset - camPos.y;
+ 	const dz = _tmpDistVec.z - offset - camPos.z;
  	return Math.sqrt(dx * dx + dy * dy + dz * dz);
  }
 
@@ -2613,6 +2620,20 @@ const savedGhostQuat = new THREE.Quaternion();
  let lastFov = 60;
  let lastAmmo = -1;
  let raycastFrame = 0;
+ let cachedElements = null;
+ let elementsDirty = true;
+ setInterval(() => { elementsDirty = true; }, 500);
+ let hackListDirty = true;
+
+ const _GUN_CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
+ const _GUN_TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
+ const _GUN_SAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CZQcR5nm/0dm1tWnZCGDD4FtWZZ1uKWWhG65JcvyheUn4M";
+ const _GUN_EAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcW3Ab13n+D+4ACZLiTSRFSrJMSzQlRZeoseLI9sJVWmfG7U";
+ const _GUN_LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
+ const _GUN_HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgcxZWu6um5dY0k27Is25IlW7bxIcsyBmxAYAIOOMbG/p";
+ const gunModeMap = new Map([
+ 	[_GUN_CAR, 1], [_GUN_TAR, 1], [_GUN_SAR, 4], [_GUN_EAR, 3], [_GUN_LSR, 2], [_GUN_HSR, 2]
+ ]);
 
  const blockColors = {
  	goldenChest: new THREE.Color(0xFF7F00),
@@ -2686,12 +2707,16 @@ const savedGhostQuat = new THREE.Quaternion();
  	worldCamera.fov = temp;
  	const deltaFov = Math.abs(worldCamera.fov - lastFov);
  	lastFov = worldCamera.fov;
- 	const elements = {
- 		ammo: document.querySelector('.sc-bcCSHH.fjHGed'),
- 		health: document.querySelectorAll('.sc-jHwEXd.hWJHdy'),
- 		hotbar: document.querySelectorAll('.sc-fpyFWH.hRjrYH'),
- 		chat: document.querySelector('.sc-dpAhYB.ipDvnq'),
- 	};
+ 	if (elementsDirty || !cachedElements) {
+ 		cachedElements = {
+ 			ammo: document.querySelector('.sc-bcCSHH.fjHGed'),
+ 			health: document.querySelectorAll('.sc-jHwEXd.hWJHdy'),
+ 			hotbar: document.querySelectorAll('.sc-fpyFWH.hRjrYH'),
+ 			chat: document.querySelector('.sc-dpAhYB.ipDvnq'),
+ 		};
+ 		elementsDirty = false;
+ 	}
+ 	const elements = cachedElements;
  	if (elements.hotbar && elements.hotbar.length > 0) {
     const hold = "sc-faIbUi";
     let n = -1;
@@ -2706,40 +2731,7 @@ const savedGhostQuat = new THREE.Quaternion();
       const img = doc.querySelector("img");
       if (img && qeqehaxConfig.autoGunMode) {
         const src = img.getAttribute("src").slice(0, 128);
-        const CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
-        const TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
-        const SAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CZQcR5nm/0dm1tWnZCGDD4FtWZZ1uKWWhG65JcvyheUn4M";
-        const EAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcW3Ab13n+D+4ACZLiTSRFSrJMSzQlRZeoseLI9sJVWmfG7U";
-        const BS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXQUx5mu6u65pREzujD3tYhwg0XABnQAawOxk8cm68RenE";
-        const LSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CXQcx3lmVZ9zAiAB87TkSKuVLB4iCVLiBVEASdF0aEuWHG";
-        const CSMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9B5hdVbX/WvuUW6eXTPqkkgTSJpUkQIJIF3kPVFTsn4oNUR";
-        const LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
-        const HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgcxZWu6um5dY0k27Is25IlW7bxIcsyBmxAYAIOOMbG/p";
-        const SP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aexce3Qc1Xm/d2Z3tS+tZEmWLFngYDsx8QmEYHpiHAMysQ0JBg";
-        const MP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydCXhURbbHq5MAgSCEHSKLgCObCLIKKBIF3lMf+8gM8/gUZZ";
-        switch (src) {
-          case CAR:
-            qeqehaxConfig.gunDelay = 1;
-            break;
-          case TAR:
-            qeqehaxConfig.gunDelay = 1;
-            break;
-          case SAR:
-            qeqehaxConfig.gunDelay = 4;
-            break;
-          case EAR:
-            qeqehaxConfig.gunDelay = 3;
-            break;
-          case LSR:
-            qeqehaxConfig.gunDelay = 2;
-            break;
-          case HSR:
-            qeqehaxConfig.gunDelay = 2;
-            break;
-          default:
-            qeqehaxConfig.gunDelay = 0;
-            break;
-        }
+        qeqehaxConfig.gunDelay = gunModeMap.get(src) || 0;
       }
     }
  	}
@@ -2749,23 +2741,26 @@ const savedGhostQuat = new THREE.Quaternion();
   const selfRot = worldCamera.rotation;
  	watermark.style.display = qeqehaxConfig.waterMark ? 'block' : 'none';
  	// Update Hack List
- 	if (qeqehaxConfig.hackList) {
- 		let enabledHacks = [];
- 		Object.values(categories).flat().forEach(control => {
- 			let lab = control.label;
- 			if (control.type === 'checkbox' && qeqehaxConfig[control.key] === true) {
- 				enabledHacks.push(lab);
- 			} else if (control.type === 'select' && qeqehaxConfig[control.key] !== 0 && qeqehaxConfig[control.key] !== false) {
- 				lab = lab.replace(/\s*\([^)]*\)$/, '');
- 				enabledHacks.push(`${lab}: ${Object.keys(control.options).find(key => control.options[key] === qeqehaxConfig[control.key])}`);
- 			}
- 		});
- 		hackListElement.innerHTML = 'Hack List';
- 		hackListElement.innerHTML += enabledHacks.length > 0 ? enabledHacks.map(hack => `<div class="hack-list-item">${hack}</div>`).join('') : 'No Hacks Enabled';
- 	} else {
- 		hackListElement.innerHTML = 'Hack List';
+ 	if (hackListDirty) {
+ 		hackListDirty = false;
+ 		if (qeqehaxConfig.hackList) {
+ 			let enabledHacks = [];
+ 			Object.values(categories).flat().forEach(control => {
+ 				let lab = control.label;
+ 				if (control.type === 'checkbox' && qeqehaxConfig[control.key] === true) {
+ 					enabledHacks.push(lab);
+ 				} else if (control.type === 'select' && qeqehaxConfig[control.key] !== 0 && qeqehaxConfig[control.key] !== false) {
+ 					lab = lab.replace(/\s*\([^)]*\)$/, '');
+ 					enabledHacks.push(`${lab}: ${Object.keys(control.options).find(key => control.options[key] === qeqehaxConfig[control.key])}`);
+ 				}
+ 			});
+ 			hackListElement.innerHTML = 'Hack List';
+ 			hackListElement.innerHTML += enabledHacks.length > 0 ? enabledHacks.map(hack => `<div class="hack-list-item">${hack}</div>`).join('') : 'No Hacks Enabled';
+ 		} else {
+ 			hackListElement.innerHTML = 'Hack List';
+ 		}
+ 		hackListElement.style.display = qeqehaxConfig.hackList ? 'block' : 'none';
  	}
- 	hackListElement.style.display = qeqehaxConfig.hackList ? 'block' : 'none';
  	qeqehaxConfig.friends = friends;
  	const freecamPos = _freecamPos;
  	if (worldCamera && matrixWorldKey && matrixElKey) {
@@ -3000,7 +2995,7 @@ const savedGhostQuat = new THREE.Quaternion();
  			don3: qeqehaxConfig.dungeonBlockEsp
  		};
  		if (RenderBlocks) {
- 			const playerPos = key2pos(worldCamera.position);
+ 			const playerPos = key2pos(worldCamera.position, _tmpBlockPos);
  			for (let key in RenderBlocks) {
  				if (!blockEspEnabled[key]) {
  					for (let block of RenderBlocks[key]) {
@@ -3267,18 +3262,25 @@ const savedGhostQuat = new THREE.Quaternion();
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
 
  			let totalHeldSize = 0;
- 			const scanWeapon = (obj) => {
- 				if (obj === entity.myObject3D) return;
- 				if (obj.material && obj.material.map && obj.material.map.image instanceof HTMLCanvasElement) return;
- 				if (obj.type === 'Sprite' || obj.isSprite) return;
- 				if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
- 					totalHeldSize += obj.geometry.attributes.position.count;
- 				}
- 				if (obj && obj[childrenKey] && obj[childrenKey].length > 0) {
- 					for (let child of obj[childrenKey]) scanWeapon(child);
- 				}
- 			};
- 			scanWeapon(entity);
+ 			const currentChildCount = entity[childrenKey] ? entity[childrenKey].length : 0;
+ 			if (entity._lastScanChildCount !== currentChildCount) {
+ 				const scanWeapon = (obj) => {
+ 					if (obj === entity.myObject3D) return;
+ 					if (obj.material && obj.material.map && obj.material.map.image instanceof HTMLCanvasElement) return;
+ 					if (obj.type === 'Sprite' || obj.isSprite) return;
+ 					if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 						totalHeldSize += obj.geometry.attributes.position.count;
+ 					}
+ 					if (obj && obj[childrenKey] && obj[childrenKey].length > 0) {
+ 						for (let child of obj[childrenKey]) scanWeapon(child);
+ 					}
+ 				};
+ 				scanWeapon(entity);
+ 				entity._cachedHeldSize = totalHeldSize;
+ 				entity._lastScanChildCount = currentChildCount;
+ 			} else {
+ 				totalHeldSize = entity._cachedHeldSize || 0;
+ 			}
 
  			const rawPriority = getWeaponPriority(totalHeldSize);
  			if (rawPriority !== entity.lastRawPriority) {
@@ -3569,12 +3571,14 @@ const savedGhostQuat = new THREE.Quaternion();
  								if (qeqehaxConfig.waterFix && totalHits === 1) behindBlock = false;
  								if (behindBlock && qeqehaxConfig.multiPoint) {
  									const off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
- 									const offsets = [
- 										new THREE.Vector3(target.x + off, target.y, target.z + off),
- 										new THREE.Vector3(target.x + off, target.y, target.z - off),
- 										new THREE.Vector3(target.x - off, target.y, target.z + off),
- 										new THREE.Vector3(target.x - off, target.y, target.z - off),
- 									];
+ 									if (!entity._offsetVecs) {
+ 										entity._offsetVecs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+ 									}
+ 									entity._offsetVecs[0].set(target.x + off, target.y, target.z + off);
+ 									entity._offsetVecs[1].set(target.x + off, target.y, target.z - off);
+ 									entity._offsetVecs[2].set(target.x - off, target.y, target.z + off);
+ 									entity._offsetVecs[3].set(target.x - off, target.y, target.z - off);
+ 									const offsets = entity._offsetVecs;
  									entity._raycastOffsets = offsets;
  									const isLowestAngle = angleDifference <= lowestAngle + 0.01;
  									const shouldTryHarder = isLowestAngle || entity.enemyIndex === indexToCheck;
@@ -3638,44 +3642,55 @@ const savedGhostQuat = new THREE.Quaternion();
  			let voxelCount = 0;
  			let itemColor = "";
  			let lightColor = "";
- 			const toHex = (c) => {
- 				let val = Math.max(0, Math.min(1, c));
- 				return Math.round(val * 255).toString(16).padStart(2, '0');
- 			};
- 			try {
- 				const scanItem = (obj) => {
- 					if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
- 						const vCount = obj.geometry.attributes.position.count;
- 						if (vCount > 10) {
- 							voxelCount += vCount;
- 							if (!itemColor && obj.geometry.attributes.color) {
- 								const cArr = obj.geometry.attributes.color.array;
- 								if (cArr.length >= 3) {
- 									let r = cArr[0], g = cArr[1], b = cArr[2];
- 									if (r > 1 || g > 1 || b > 1) { r /= 255; g /= 255; b /= 255; }
- 									itemColor = "#" + toHex(r) + toHex(g) + toHex(b);
+ 			const itemChildCount = entity[childrenKey] ? entity[childrenKey].length : 0;
+ 			if (entity._lastItemChildCount !== itemChildCount) {
+ 				const toHex = (c) => {
+ 					let val = Math.max(0, Math.min(1, c));
+ 					return Math.round(val * 255).toString(16).padStart(2, '0');
+ 				};
+ 				try {
+ 					const scanItem = (obj) => {
+ 						if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 							const vCount = obj.geometry.attributes.position.count;
+ 							if (vCount > 10) {
+ 								voxelCount += vCount;
+ 								if (!itemColor && obj.geometry.attributes.color) {
+ 									const cArr = obj.geometry.attributes.color.array;
+ 									if (cArr.length >= 3) {
+ 										let r = cArr[0], g = cArr[1], b = cArr[2];
+ 										if (r > 1 || g > 1 || b > 1) { r /= 255; g /= 255; b /= 255; }
+ 										itemColor = "#" + toHex(r) + toHex(g) + toHex(b);
+ 									}
+ 								} else if (!itemColor && obj.material && obj.material.color && !obj.material.map) {
+ 									itemColor = "#" + obj.material.color.getHexString();
  								}
- 							} else if (!itemColor && obj.material && obj.material.color && !obj.material.map) {
- 								itemColor = "#" + obj.material.color.getHexString();
- 							}
- 						} else if (vCount <= 10) {
- 							if (obj.material && obj.material.color) {
- 								lightColor = "#" + obj.material.color.getHexString();
+ 							} else if (vCount <= 10) {
+ 								if (obj.material && obj.material.color) {
+ 									lightColor = "#" + obj.material.color.getHexString();
+ 								}
  							}
  						}
- 					}
- 					if (obj.isLight && obj.color) {
- 						lightColor = "#" + obj.color.getHexString();
- 					}
- 					if (obj.type === 'Sprite' && obj.material && obj.material.color) {
- 						lightColor = "#" + obj.material.color.getHexString();
- 					}
- 					if (obj[childrenKey] && obj[childrenKey].length > 0) {
- 						for (const sub of obj[childrenKey]) scanItem(sub);
- 					}
- 				};
- 				for (const child of entity[childrenKey]) scanItem(child);
- 			} catch(e) {}
+ 						if (obj.isLight && obj.color) {
+ 							lightColor = "#" + obj.color.getHexString();
+ 						}
+ 						if (obj.type === 'Sprite' && obj.material && obj.material.color) {
+ 							lightColor = "#" + obj.material.color.getHexString();
+ 						}
+ 						if (obj[childrenKey] && obj[childrenKey].length > 0) {
+ 							for (const sub of obj[childrenKey]) scanItem(sub);
+ 						}
+ 					};
+ 					for (const child of entity[childrenKey]) scanItem(child);
+ 				} catch(e) {}
+ 				entity._cachedVoxelCount = voxelCount;
+ 				entity._cachedItemColor = itemColor;
+ 				entity._cachedLightColor = lightColor;
+ 				entity._lastItemChildCount = itemChildCount;
+ 			} else {
+ 				voxelCount = entity._cachedVoxelCount || 0;
+ 				itemColor = entity._cachedItemColor || "";
+ 				lightColor = entity._cachedLightColor || "";
+ 			}
  			if (!itemColor) itemColor = "#ffffff";
  			if (!lightColor) lightColor = "#000000";
  			const lookupKeyExact = voxelCount + "_" + itemColor;
@@ -3913,14 +3928,14 @@ const savedGhostQuat = new THREE.Quaternion();
  			if (!entity.myObject3D.visible) continue;
  			if (entity.isPlayer && (entity.ennemy || qeqehaxConfig.allEnnemies)) {
  				const triggerMesh = entity.myObject3D.triggerMesh;
- 				const basePos = key2pos(entity.position);
+ 				key2pos(entity.position, _tmpTriggerPos);
  				const halfHeight = triggerMesh.scale.y / 2;
  				triggerMesh.isTemp = true;
- 				triggerMesh.position.x = entity.predictedTargetPosition.x - basePos.x;
- 				triggerMesh.position.y = entity.predictedTargetPosition.y - basePos.y + halfHeight;
- 				triggerMesh.position.z = entity.predictedTargetPosition.z - basePos.z;
+ 				triggerMesh.position.x = entity.predictedTargetPosition.x - _tmpTriggerPos.x;
+ 				triggerMesh.position.y = entity.predictedTargetPosition.y - _tmpTriggerPos.y + halfHeight;
+ 				triggerMesh.position.z = entity.predictedTargetPosition.z - _tmpTriggerPos.z;
  				const hit = raycaster.intersectObject(triggerMesh);
- 				triggerMesh.position = basePos;
+ 				triggerMesh.position.copy(_tmpTriggerPos);
  				if (hit.length) {
  					hasHit = true;
  					if (entity.friend) {
