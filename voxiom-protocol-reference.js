@@ -1,0 +1,792 @@
+#!/usr/bin/env node
+// ══════════════════════════════════════════════════════════════════════════════
+//
+//  VOXIOM.IO WEBSOCKET PROTOCOL REFERENCE
+//  Reverse-engineered from live game traffic via custom packet sniffer
+//
+//  This file is a runnable reference implementation. It documents every known
+//  packet type, field layout, and interaction pattern in the voxiom.io game
+//  protocol. Each section includes the raw byte format, a builder/parser
+//  function, and usage examples.
+//
+//  Run:  npm install ws && node voxiom-protocol-reference.js <server-id>
+//
+// ══════════════════════════════════════════════════════════════════════════════
+
+const WebSocket = require('ws');
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  1. CONNECTION                                                            ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+//
+// The game uses a single WebSocket connection per player. The URL format:
+//
+//   wss://game-server-<ID>.voxiom.io:443
+//
+// Where <ID> is a numeric server identifier (e.g. 1234, 56789).
+//
+// When connecting from Node.js, set the Origin header to pass server validation:
+//
+//   const ws = new WebSocket(url, {
+//       headers: { 'Origin': 'https://voxiom.io' },
+//   });
+//
+// The connection lifecycle:
+//
+//   1. WebSocket opens
+//   2. Client sends HANDSHAKE (5 bytes)
+//   3. Server sends initial data (world chunks, player list, etc.)
+//   4. Client sends SLOT SELECT to choose loadout
+//   5. Client sends TICK packets at ~20Hz (every 50ms)
+//   6. Client sends HEARTBEAT every 2500ms
+//   7. Server streams world updates, player positions, events
+//
+// In the browser, the game calls WebSocket.prototype.send.call(ws, data)
+// instead of ws.send(data). Any browser-side hooks must patch at the
+// prototype level, not the instance level.
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  2. OUTGOING PACKETS (Client → Server)                                    ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.1  HANDSHAKE (5 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Sent once immediately after the WebSocket opens. The bytes vary by client
+// type but the format is always 5 bytes starting with 0x03:
+//
+//   Offset  Size  Value
+//   0       1     0x03 (fixed)
+//   1       1     0x87 (fixed)
+//   2       1     Client type byte 1
+//   3       1     Client type byte 2
+//   4       1     Client type byte 3
+//
+// Known handshakes:
+//
+//   Real game client:  03 87 02 00 06
+//   Bot (lag/farm):    03 87 05 02 06
+//   Bot (tower):       03 87 03 02 05
+//   Bot (swarm):       03 87 01 00 06
+//
+// The server uses the handshake to determine spawn behavior and permissions.
+
+const HANDSHAKES = {
+    client: Buffer.from([0x03, 0x87, 0x02, 0x00, 0x06]),
+    lag:    Buffer.from([0x03, 0x87, 0x05, 0x02, 0x06]),
+    tower:  Buffer.from([0x03, 0x87, 0x03, 0x02, 0x05]),
+    swarm:  Buffer.from([0x03, 0x87, 0x01, 0x00, 0x06]),
+};
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.2  HEARTBEAT (1 byte)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Sent periodically to keep the connection alive. The server responds with
+// HB_ACK (opcode 0x07, also 1 byte).
+//
+//   Offset  Size  Value
+//   0       1     0x06
+//
+// Recommended interval: 2500ms for normal play, 50ms for tower bots (which
+// need a fast keep-alive due to rapid block placement).
+
+const HEARTBEAT = Buffer.from([0x06]);
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.3  GAME TICK (21 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// The primary outgoing packet. Sent at ~20Hz (every 50ms). Contains the
+// player's current position, aim direction, movement, and actions.
+//
+//   Offset  Size  Type       Field
+//   ──────  ────  ─────────  ──────────────────────────────────────────────
+//   0-4     5     uint40 BE  Sequence number (incrementing counter)
+//   5-8     4     zeros      Padding (always 0x00 0x00 0x00 0x00)
+//   9-12    4     float32 BE Pitch (vertical aim: -π/2=down, 0=horizon, +π/2=up)
+//   13-16   4     float32 BE Yaw (horizontal aim: 0 to 2π, wraps)
+//   17      1     uint8      Move X axis
+//   18      1     uint8      Move Z axis
+//   19      1     uint8      Packet subtype
+//   20      1     uint8      Action bitmask
+//
+// MOVEMENT ENCODING (bytes 17-18):
+//
+//   Value  Meaning
+//   0x00   Negative direction (Left for X, Backward for Z)
+//   0x7F   Stationary (center/still)
+//   0xFE   Positive direction (Right for X, Forward for Z)
+//
+//   Movement maps to WASD keys:
+//     W = moveZ 0xFE (forward)     A = moveX 0x00 (left)
+//     S = moveZ 0x00 (backward)    D = moveX 0xFE (right)
+//     No key = 0x7F (still)
+//
+// PACKET SUBTYPE (byte 19):
+//
+//   0x00   Normal tick (byte 20 = action bitmask)
+//   0x01   Slot select (byte 20 = 0x00, byte 21 = slot index, packet = 22 bytes)
+//
+// ACTION BITMASK (byte 20):
+//
+//   Bit  Hex   Action    Game Key    Notes
+//   ───  ────  ────────  ──────────  ─────────────────────────────────────
+//   0    0x01  JUMP      Space       Tap or hold
+//   1    0x02  SHOOT     F           Fire weapon / break block / place block
+//   2    0x04  AIM       LMB / RMB   Scope / aim down sights / cycle place mode
+//   3    0x08  CROUCH    C           Toggle crouch
+//   4    0x10  SPRINT    Left Shift  Only effective with forward movement
+//   5    0x20  RELOAD    R           Reload current weapon
+//   6    0x40  DROP      G           Drop held item
+//   7    0x80  (unused)  —           Never observed
+//
+//   Multiple actions combine: JUMP + SHOOT = 0x01 | 0x02 = 0x03
+//   No action (idle) = 0x00
+
+const ACT = {
+    JUMP:   0x01,
+    SHOOT:  0x02,
+    AIM:    0x04,
+    CROUCH: 0x08,
+    SPRINT: 0x10,
+    RELOAD: 0x20,
+    DROP:   0x40,
+};
+
+const MOVE = {
+    NEGATIVE: 0x00,  // left / backward
+    STILL:    0x7F,  // stationary
+    POSITIVE: 0xFE,  // right / forward
+};
+
+/**
+ * Build a game tick packet.
+ *
+ * @param {object} state - Bot/player state with { seq, pitch, yaw }
+ * @param {object} opts
+ * @param {number} [opts.actions=0x00]  - Action bitmask (combine ACT.* values)
+ * @param {number} [opts.moveX=0x7F]   - X-axis movement (MOVE.NEGATIVE/STILL/POSITIVE)
+ * @param {number} [opts.moveZ=0x7F]   - Z-axis movement
+ * @param {number} [opts.slot]         - If set, builds a 22-byte slot select packet
+ * @returns {Buffer}
+ */
+function buildTick(state, opts = {}) {
+    const isSlot = opts.slot !== undefined;
+    const buf = Buffer.alloc(isSlot ? 22 : 21);
+
+    // Sequence number (5 bytes big-endian)
+    // Supports sequences up to 2^40 (~1.1 trillion)
+    buf.writeUInt8(Math.floor(state.seq / 0x100000000) & 0xFF, 0);
+    buf.writeUInt32BE(state.seq >>> 0, 1);
+
+    // Padding (bytes 5-8 always zero)
+    // buf[5..8] already 0 from Buffer.alloc
+
+    // Pitch: float32 big-endian, range roughly -π/2 to +π/2
+    //   -π/2 (-1.5708) = looking straight down
+    //   0              = looking at horizon
+    //   +π/2 (+1.5708) = looking straight up
+    buf.writeFloatBE(state.pitch, 9);
+
+    // Yaw: float32 big-endian, range 0 to 2π (wraps continuously)
+    buf.writeFloatBE(state.yaw, 13);
+
+    // Movement axes
+    buf.writeUInt8(opts.moveX !== undefined ? opts.moveX : MOVE.STILL, 17);
+    buf.writeUInt8(opts.moveZ !== undefined ? opts.moveZ : MOVE.STILL, 18);
+
+    if (isSlot) {
+        // Slot select: subtype=0x01, actions=0x00, then slot index
+        buf.writeUInt8(0x01, 19);
+        buf.writeUInt8(0x00, 20);
+        buf.writeUInt8(opts.slot & 0xFF, 21);
+    } else {
+        // Normal tick: subtype=0x00, then action bitmask
+        buf.writeUInt8(0x00, 19);
+        buf.writeUInt8(opts.actions || 0x00, 20);
+    }
+
+    state.seq++;
+    return buf;
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.4  SLOT SELECT (22 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// A tick packet with subtype 0x01. Changes which item the player is holding.
+//
+//   Byte 19 = 0x01 (slot select subtype)
+//   Byte 20 = 0x00 (no action bitmask)
+//   Byte 21 = slot index (0-4)
+//
+// SLOT LAYOUT:
+//
+//   Slot  Contents
+//   ────  ─────────────────────────────────────────────────────────
+//   0     Shovel (always present)
+//   1     Main weapon (if equipped; otherwise blocks shift here)
+//   2     Secondary weapon (if equipped; otherwise blocks shift here)
+//   3     Blocks (with full loadout: shovel + 2 weapons + blocks)
+//   4     (5th slot, rarely used)
+//
+//   The block slot shifts down if weapon slots are empty:
+//     Both weapons equipped → blocks at slot 3
+//     One weapon equipped   → blocks at slot 2
+//     No weapons            → blocks at slot 1
+//
+// Built using buildTick() with opts.slot:
+//
+//   buildTick(state, { slot: 1 })  // equip main weapon
+//   buildTick(state, { slot: 3 })  // equip blocks
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.5  CHAT MESSAGE (variable length)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Sends a text message to the game chat. Characters are encoded as UTF-32 BE.
+//
+//   Offset  Size      Field
+//   0       1         0x1F (opcode)
+//   1       1         Character count (N)
+//   2..     N × 4     Characters as uint32 big-endian (UTF-32)
+//
+// Total size: 2 + N × 4
+
+/**
+ * Build a chat message packet.
+ *
+ * @param {string} text - The message to send
+ * @returns {Buffer}
+ */
+function buildChat(text) {
+    const chars = Array.from(text);
+    const buf = Buffer.alloc(2 + chars.length * 4);
+    buf.writeUInt8(0x1F, 0);
+    buf.writeUInt8(chars.length, 1);
+    for (let i = 0; i < chars.length; i++) {
+        buf.writeUInt32BE(chars[i].codePointAt(0), 2 + i * 4);
+    }
+    return buf;
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 2.6  PICKUP REQUEST (5 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Requests to pick up a ground item. Sent when pressing E near an item, or
+// automatically by the client for auto-pickup (bullets, duplicate items).
+//
+//   Offset  Size  Field
+//   0       1     0x11 (opcode)
+//   1-3     3     0x00 0x00 0x00 (padding)
+//   4       1     Item ID (from server's INV_UPDATE / LOOT_DROP)
+//
+// The item ID references a specific ground item instance, not an item type.
+
+/**
+ * Build a pickup request packet.
+ *
+ * @param {number} itemId - The ground item ID to pick up
+ * @returns {Buffer}
+ */
+function buildPickup(itemId) {
+    const buf = Buffer.from([0x11, 0x00, 0x00, 0x00, itemId & 0xFF]);
+    return buf;
+}
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  3. INCOMING PACKETS (Server → Client)                                    ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+//
+// All incoming packets are ArrayBuffers. The first byte is always the opcode.
+//
+//   Opcode  Label          Size         Description
+//   ──────  ─────────────  ───────────  ──────────────────────────────────────
+//   0x01    ENTITY_UPD     8-84B        Entity state changes (spawns, deaths)
+//   0x02    PLAYER_POS     17-110B      Player position broadcasts
+//   0x04    PLAYER_DATA    variable     Player metadata
+//   0x05    BLOCK_CHANGE   15B          Block placed or broken
+//   0x07    HB_ACK         1B           Heartbeat acknowledgment
+//   0x08    HIT_EVENT      14B          Damage taken at a position
+//   0x0A    WORLD_LOAD     ~50KB        Initial world chunk download
+//   0x0B    SYSTEM_MSG     variable     System text (UTF-32 with metadata)
+//   0x0D    MATCH_TIMER    52B          Match countdown + player names
+//   0x11    PICKUP_ACK     5B           Pickup request acknowledged
+//   0x12    GAME_EVENT     variable     Player join (sub=0) / kill credit (sub=1)
+//   0x14    SPAWN_INFO     variable     Spawn text message (UTF-32 with metadata)
+//   0x1A    WORLD_STATE    9-500B       World/voxel updates
+//   0x1B    SMALL_UPD      7B           Small state tick
+//   0x1C    CHAT_RECV      variable     Chat message from another player
+//   0x1E    INIT_DATA      ~194B        Post-action state (e.g. after chat/craft)
+//   0x20    INV_UPDATE     6B           Item entered inventory
+//   0x21    ITEM_DESPAWN   5B           Ground item removed
+//   0x22    KILL_EVENT     ~30B         Kill notification (killer + victim names)
+//   0x23    ENTITY_NOTIF   8-34B        Entity/item state notifications
+//   0x24    LOOT_DROP      17B          Item spawned on ground
+//   0x25    ENTITY_STATE   6B           Entity kill-state (hit/knocked/dead)
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.1  BLOCK_CHANGE (0x05, 15 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Type      Field
+//   0       1     uint8     0x05 (opcode)
+//   1-4     4     int32 BE  X coordinate (voxel)
+//   5-8     4     int32 BE  Y coordinate (voxel)
+//   9-12    4     int32 BE  Z coordinate (voxel)
+//   13      1     uint8     Action type (0=PLACE, 2=BREAK)
+//   14      1     uint8     Block value / metadata
+
+function parseBlockChange(buf) {
+    return {
+        x:      buf.readInt32BE(1),
+        y:      buf.readInt32BE(5),
+        z:      buf.readInt32BE(9),
+        action: buf[13] === 0 ? 'PLACE' : buf[13] === 2 ? 'BREAK' : buf[13],
+        value:  buf[14],
+    };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.2  HIT_EVENT (0x08, 14 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Type       Field
+//   0       1     uint8      0x08 (opcode)
+//   1-4     4     float32 BE X position (world coordinates)
+//   5-8     4     float32 BE Y position
+//   9-12    4     float32 BE Z position
+//   13      1     uint8      Hit type (0=normal, 1=kill shot)
+
+function parseHitEvent(buf) {
+    return {
+        x:    buf.readFloatBE(1),
+        y:    buf.readFloatBE(5),
+        z:    buf.readFloatBE(9),
+        type: buf[13] === 0 ? 'normal' : buf[13] === 1 ? 'kill' : buf[13],
+    };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.3  SYSTEM_MSG (0x0B, variable)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size      Field
+//   0       1         0x0B (opcode)
+//   1       1         Message type ID
+//   2       1         Character count (N)
+//   3..     N × 4     UTF-32 BE characters
+//
+//   Example decoded: "Game started, land now!"
+
+function parseSystemMsg(buf) {
+    const msgType = buf[1];
+    const count = buf[2];
+    let text = '';
+    for (let i = 0; i < count; i++) {
+        const code = buf.readUInt32BE(3 + i * 4);
+        if (code >= 0x20 && code < 0x10000) text += String.fromCharCode(code);
+    }
+    return { msgType, text };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.4  MATCH_TIMER (0x0D, 52 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Field
+//   0       1     0x0D (opcode)
+//   1-4     4     Header (0x08 0x04 0x00 0x00)
+//   5-6     2     Timer countdown (uint16 BE, seconds remaining)
+//   7+      var   Tagged fields with player names (protobuf-style)
+//
+//   Sent every 1 second once the match starts. The timer counts down from
+//   the match duration (e.g. ~560 seconds). Contains two player names
+//   as length-prefixed ASCII strings embedded in tagged fields.
+//
+//   This packet does NOT indicate damage — it is purely the match state
+//   clock. It starts when enough players join, and continues even if
+//   players leave.
+
+function parseMatchTimer(buf) {
+    const timer = (buf[5] << 8) | buf[6];
+    // Extract player names from tagged format
+    const names = [];
+    for (let i = 7; i < buf.length; i++) {
+        const len = buf[i];
+        if (len >= 3 && len <= 20 && i + 1 + len <= buf.length) {
+            let valid = true;
+            for (let j = 0; j < len; j++) {
+                if (buf[i + 1 + j] < 0x20 || buf[i + 1 + j] > 0x7E) { valid = false; break; }
+            }
+            if (valid) { names.push(buf.slice(i + 1, i + 1 + len).toString('ascii')); i += len; }
+        }
+    }
+    return { timer, minutes: Math.floor(timer / 60), seconds: timer % 60, players: names };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.5  INV_UPDATE (0x20, 6 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Field
+//   0       1     0x20 (opcode)
+//   1-3     3     0x00 0x00 0x00 (padding)
+//   4       1     Item ID
+//   5       1     Flags (0x01 observed)
+//
+//   Fires when an item enters the player's inventory (dropped item picked up,
+//   block broken and collected, auto-pickup of bullets).
+
+function parseInvUpdate(buf) {
+    return { itemId: buf[4], flags: buf[5] };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.6  KILL_EVENT (0x22, ~30 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Field
+//   0       1     0x22 (opcode)
+//   1       1     Killer name length (N1)
+//   2..     N1    Killer name (ASCII)
+//   2+N1    1     0x00 separator
+//   3+N1    1     Victim name length (N2)
+//   4+N1    N2    Victim name (ASCII)
+//   ...           Trailing data (weapon ID, etc.)
+
+function parseKillEvent(buf) {
+    const killerLen = buf[1];
+    const killer = buf.slice(2, 2 + killerLen).toString('ascii');
+    const victimLen = buf[2 + killerLen + 1];
+    const victim = buf.slice(2 + killerLen + 2, 2 + killerLen + 2 + victimLen).toString('ascii');
+    return { killer, victim };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.7  ENTITY_STATE (0x25, 6 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Field
+//   0       1     0x25 (opcode)
+//   1-3     3     0x00 0x00 0x00 (padding)
+//   4       1     Entity ID
+//   5       1     State
+//
+//   State values form a kill sequence:
+//     0 = Hit (paired 1:1 with HIT_EVENT 0x08)
+//     1 = Knocked / downed
+//     2 = Dead / eliminated
+//
+//   Full kill sequence:
+//     0x25 state=0 → 0x25 state=0 → ... → 0x25 state=1 → 0x25 state=2
+//         (each hit)                        (knocked)        (dead)
+//                                                              ↓
+//                                                    0x22 KILL_EVENT fires
+
+function parseEntityState(buf) {
+    const labels = { 0: 'hit', 1: 'knocked', 2: 'dead' };
+    return { entityId: buf[4], state: buf[5], label: labels[buf[5]] || 'unknown' };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.8  LOOT_DROP (0x24, 17 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   Offset  Size  Type      Field
+//   0       1     uint8     0x24 (opcode)
+//   1-4     4     int32 BE  X coordinate (voxel)
+//   5-8     4     int32 BE  Y coordinate (voxel)
+//   9-12    4     int32 BE  Z coordinate (voxel)
+//   13-16   4     float32   Metadata (observed: 0.2 constant)
+
+function parseLootDrop(buf) {
+    return {
+        x: buf.readInt32BE(1), y: buf.readInt32BE(5), z: buf.readInt32BE(9),
+        meta: buf.readFloatBE(13),
+    };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.9  ITEM_DESPAWN (0x21, 5 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//   0x21 0x00 0x00 0x00 [item_id]
+//
+//   Server notifies that a ground item has been removed (picked up or expired).
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.10  CHAT_RECV (0x1C, variable)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Relayed chat message from another player. Structure similar to SYSTEM_MSG
+// but with different header fields.
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  4. PLACEMENT MODE CYCLING                                                ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+//
+// When holding blocks (slot 3 with full loadout), pressing AIM cycles
+// through placement modes:
+//
+//   Default → AIM → Wall → AIM → Stairs → AIM → Floor → AIM → Block
+//   (block)
+//
+// Each AIM press = one tick with ACT.AIM (0x04), followed by one tick
+// with no action (0x00). The cycling only works AFTER selecting the block
+// slot.
+//
+// To set a specific mode, send N aim press/release pairs:
+//
+//   Block:  0 presses (default)
+//   Wall:   1 press
+//   Stairs: 2 presses
+//   Floor:  3 presses
+
+const PLACE_MODES = { block: 0, wall: 1, stairs: 2, floor: 3 };
+
+/**
+ * Generate a sequence of packets to cycle to a placement mode.
+ * Call this AFTER selecting the block slot. Send each packet with
+ * the indicated delay.
+ *
+ * @param {object} state - Bot/player state with { seq, pitch, yaw }
+ * @param {string} mode  - 'block', 'wall', 'stairs', or 'floor'
+ * @returns {Array<{packet: Buffer, delay: number}>}
+ */
+function buildPlaceModeCycle(state, mode) {
+    const presses = PLACE_MODES[mode] || 0;
+    const packets = [];
+    for (let i = 0; i < presses; i++) {
+        const baseDelay = i * 200;
+        packets.push({ packet: buildTick(state, { actions: ACT.AIM }), delay: baseDelay });
+        packets.push({ packet: buildTick(state, { actions: 0x00 }),    delay: baseDelay + 80 });
+    }
+    return packets;
+}
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  5. INCOMING PACKET ROUTER                                                ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+
+const OPCODE_NAMES = {
+    0x01: 'ENTITY_UPD',    0x02: 'PLAYER_POS',    0x04: 'PLAYER_DATA',
+    0x05: 'BLOCK_CHANGE',  0x07: 'HB_ACK',        0x08: 'HIT_EVENT',
+    0x0A: 'WORLD_LOAD',    0x0B: 'SYSTEM_MSG',    0x0D: 'MATCH_TIMER',
+    0x12: 'GAME_EVENT',    0x14: 'SPAWN_INFO',    0x1A: 'WORLD_STATE',
+    0x1B: 'SMALL_UPD',     0x1C: 'CHAT_RECV',     0x1E: 'INIT_DATA',
+    0x20: 'INV_UPDATE',    0x21: 'ITEM_DESPAWN',  0x22: 'KILL_EVENT',
+    0x23: 'ENTITY_NOTIF',  0x24: 'LOOT_DROP',     0x25: 'ENTITY_STATE',
+};
+
+/**
+ * Parse any incoming packet. Returns { opcode, name, data }.
+ * The `data` field contains parsed fields for known opcodes, or
+ * raw hex for unknown ones.
+ */
+function parseIncoming(buf) {
+    if (!buf || buf.length === 0) return { opcode: -1, name: 'EMPTY', data: {} };
+    const opcode = buf[0];
+    const name = OPCODE_NAMES[opcode] || `UNKNOWN_0x${opcode.toString(16).padStart(2, '0')}`;
+    let data = {};
+
+    switch (opcode) {
+        case 0x05: data = parseBlockChange(buf); break;
+        case 0x07: data = { ack: true }; break;
+        case 0x08: data = parseHitEvent(buf); break;
+        case 0x0B: data = parseSystemMsg(buf); break;
+        case 0x0D: data = parseMatchTimer(buf); break;
+        case 0x20: data = parseInvUpdate(buf); break;
+        case 0x22: data = parseKillEvent(buf); break;
+        case 0x24: data = parseLootDrop(buf); break;
+        case 0x25: data = parseEntityState(buf); break;
+        default:   data = { size: buf.length, hex: buf.slice(0, 24).toString('hex') };
+    }
+
+    return { opcode, name, data };
+}
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  6. EXAMPLE: FULL BOT LIFECYCLE                                           ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+
+function runExample() {
+    const serverId = process.argv[2];
+    if (!serverId) {
+        console.log('Usage: node voxiom-protocol-reference.js <server-id>');
+        console.log('       node voxiom-protocol-reference.js 1234');
+        process.exit(1);
+    }
+
+    const url = `wss://game-server-${serverId}.voxiom.io:443`;
+    console.log(`Connecting to ${url}...`);
+
+    const state = {
+        seq: 0,
+        pitch: 0,          // looking at horizon
+        yaw: 0,            // facing north
+    };
+
+    const ws = new WebSocket(url, {
+        headers: { 'Origin': 'https://voxiom.io' },
+        rejectUnauthorized: false,
+    });
+
+    ws.on('open', () => {
+        console.log('Connected — sending handshake');
+
+        // Step 1: Send handshake
+        ws.send(HANDSHAKES.lag);
+
+        // Step 2: Start heartbeat loop
+        const heartbeat = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) ws.send(HEARTBEAT);
+        }, 2500);
+
+        // Clean up on close
+        ws.on('close', () => { clearInterval(heartbeat); clearInterval(tickLoop); });
+
+        // Step 3: Start tick loop (after short delay for server init)
+        let tickLoop;
+        let joined = false;
+        let tickCount = 0;
+
+        ws.on('message', (data) => {
+            if (!(data instanceof Buffer)) return;
+            const parsed = parseIncoming(data);
+
+            // Log interesting events
+            if (!['PLAYER_POS', 'ENTITY_UPD', 'WORLD_STATE', 'SMALL_UPD', 'HB_ACK'].includes(parsed.name)) {
+                console.log(`[IN] ${parsed.name}`, JSON.stringify(parsed.data).slice(0, 100));
+            }
+
+            // On first server message: select weapon and start playing
+            if (!joined) {
+                joined = true;
+                console.log('Joined — selecting main weapon (slot 1)');
+
+                // Step 4: Select weapon slot
+                ws.send(buildTick(state, { slot: 1 }));
+
+                // Step 5: Start game tick loop
+                tickLoop = setInterval(() => {
+                    if (ws.readyState !== WebSocket.OPEN) return;
+                    tickCount++;
+
+                    // Drift aim slowly
+                    state.yaw += 0.05;
+                    state.pitch = Math.sin(tickCount * 0.02) * 0.3; // gentle look up/down
+
+                    // Shoot continuously, jump every 20 ticks
+                    const actions = (tickCount % 20 === 0)
+                        ? ACT.SHOOT | ACT.JUMP
+                        : ACT.SHOOT;
+
+                    ws.send(buildTick(state, { actions }));
+                }, 50);
+
+                // Step 6: Send a chat message after 2 seconds
+                setTimeout(() => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        console.log('Sending chat: "hello from the protocol reference!"');
+                        ws.send(buildChat('hello from the protocol reference!'));
+                    }
+                }, 2000);
+
+                // Step 7: Disconnect after 15 seconds
+                setTimeout(() => {
+                    console.log('Demo complete — disconnecting');
+                    ws.close();
+                }, 15000);
+            }
+        });
+    });
+
+    ws.on('error', (e) => console.error('WebSocket error:', e.message));
+    ws.on('close', (code) => {
+        console.log(`Disconnected (code: ${code})`);
+        process.exit(0);
+    });
+}
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  7. USAGE PATTERNS                                                        ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+//
+// Below are common interaction patterns as pseudocode.
+//
+// ── Walk forward and sprint ──────────────────────────────────────────────────
+//
+//   buildTick(state, {
+//       actions: ACT.SPRINT,
+//       moveZ: MOVE.POSITIVE,     // forward
+//   })
+//
+// ── Strafe right while shooting ──────────────────────────────────────────────
+//
+//   buildTick(state, {
+//       actions: ACT.SHOOT,
+//       moveX: MOVE.POSITIVE,     // right
+//   })
+//
+// ── Jump and shoot simultaneously ────────────────────────────────────────────
+//
+//   buildTick(state, { actions: ACT.JUMP | ACT.SHOOT })
+//
+// ── Crouch and aim (scoped precision) ────────────────────────────────────────
+//
+//   buildTick(state, { actions: ACT.CROUCH | ACT.AIM })
+//
+// ── Look straight down (for tower building) ──────────────────────────────────
+//
+//   state.pitch = -Math.PI / 2;
+//   buildTick(state, { actions: ACT.JUMP })
+//
+// ── Switch to blocks and set wall placement mode ─────────────────────────────
+//
+//   ws.send(buildTick(state, { slot: 3 }));      // select blocks
+//   setTimeout(() => {                             // wait for server
+//       ws.send(buildTick(state, { actions: ACT.AIM }));  // press AIM
+//       setTimeout(() => {
+//           ws.send(buildTick(state, { actions: 0x00 })); // release AIM
+//           // Now in "wall" placement mode
+//       }, 80);
+//   }, 300);
+//
+// ── Drop current item ────────────────────────────────────────────────────────
+//
+//   buildTick(state, { actions: ACT.DROP })
+//
+// ── Reload weapon ────────────────────────────────────────────────────────────
+//
+//   buildTick(state, { actions: ACT.RELOAD })
+//
+// ── Send chat ────────────────────────────────────────────────────────────────
+//
+//   ws.send(buildChat('gg'));
+//
+// ── Pick up ground item ──────────────────────────────────────────────────────
+//
+//   // Item ID comes from INV_UPDATE (0x20) or LOOT_DROP (0x24) packets
+//   ws.send(buildPickup(0x2A));
+
+// ── Run the example if executed directly ─────────────────────────────────────
+if (require.main === module) {
+    runExample();
+}
+
+// ── Export everything for use as a library ────────────────────────────────────
+module.exports = {
+    // Constants
+    ACT, MOVE, HANDSHAKES, HEARTBEAT, PLACE_MODES,
+    OPCODE_NAMES,
+    // Builders
+    buildTick, buildChat, buildPickup, buildPlaceModeCycle,
+    // Parsers
+    parseIncoming, parseBlockChange, parseHitEvent, parseSystemMsg,
+    parseMatchTimer, parseInvUpdate, parseKillEvent, parseLootDrop,
+    parseEntityState,
+};
