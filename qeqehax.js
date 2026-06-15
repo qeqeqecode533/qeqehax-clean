@@ -3260,25 +3260,18 @@ const savedGhostQuat = new THREE.Quaternion();
  			const isSneak = skinnedMesh.skeleton.bones[4].rotation._x > 0.1;
 
  			let totalHeldSize = 0;
- 			const currentChildCount = entity[childrenKey] ? entity[childrenKey].length : 0;
- 			if (entity._lastScanChildCount !== currentChildCount) {
- 				const scanWeapon = (obj) => {
- 					if (obj === entity.myObject3D) return;
- 					if (obj.material && obj.material.map && obj.material.map.image instanceof HTMLCanvasElement) return;
- 					if (obj.type === 'Sprite' || obj.isSprite) return;
- 					if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
- 						totalHeldSize += obj.geometry.attributes.position.count;
- 					}
- 					if (obj && obj[childrenKey] && obj[childrenKey].length > 0) {
- 						for (let child of obj[childrenKey]) scanWeapon(child);
- 					}
- 				};
- 				scanWeapon(entity);
- 				entity._cachedHeldSize = totalHeldSize;
- 				entity._lastScanChildCount = currentChildCount;
- 			} else {
- 				totalHeldSize = entity._cachedHeldSize || 0;
- 			}
+ 			const scanWeapon = (obj) => {
+ 				if (obj === entity.myObject3D) return;
+ 				if (obj.material && obj.material.map && obj.material.map.image instanceof HTMLCanvasElement) return;
+ 				if (obj.type === 'Sprite' || obj.isSprite) return;
+ 				if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 					totalHeldSize += obj.geometry.attributes.position.count;
+ 				}
+ 				if (obj && obj[childrenKey] && obj[childrenKey].length > 0) {
+ 					for (let child of obj[childrenKey]) scanWeapon(child);
+ 				}
+ 			};
+ 			scanWeapon(entity);
 
  			const rawPriority = getWeaponPriority(totalHeldSize);
  			if (rawPriority !== entity.lastRawPriority) {
@@ -3640,55 +3633,44 @@ const savedGhostQuat = new THREE.Quaternion();
  			let voxelCount = 0;
  			let itemColor = "";
  			let lightColor = "";
- 			const itemChildCount = entity[childrenKey] ? entity[childrenKey].length : 0;
- 			if (entity._lastItemChildCount !== itemChildCount) {
- 				const toHex = (c) => {
- 					let val = Math.max(0, Math.min(1, c));
- 					return Math.round(val * 255).toString(16).padStart(2, '0');
- 				};
- 				try {
- 					const scanItem = (obj) => {
- 						if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
- 							const vCount = obj.geometry.attributes.position.count;
- 							if (vCount > 10) {
- 								voxelCount += vCount;
- 								if (!itemColor && obj.geometry.attributes.color) {
- 									const cArr = obj.geometry.attributes.color.array;
- 									if (cArr.length >= 3) {
- 										let r = cArr[0], g = cArr[1], b = cArr[2];
- 										if (r > 1 || g > 1 || b > 1) { r /= 255; g /= 255; b /= 255; }
- 										itemColor = "#" + toHex(r) + toHex(g) + toHex(b);
- 									}
- 								} else if (!itemColor && obj.material && obj.material.color && !obj.material.map) {
- 									itemColor = "#" + obj.material.color.getHexString();
+ 			const toHex = (c) => {
+ 				let val = Math.max(0, Math.min(1, c));
+ 				return Math.round(val * 255).toString(16).padStart(2, '0');
+ 			};
+ 			try {
+ 				const scanItem = (obj) => {
+ 					if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+ 						const vCount = obj.geometry.attributes.position.count;
+ 						if (vCount > 10) {
+ 							voxelCount += vCount;
+ 							if (!itemColor && obj.geometry.attributes.color) {
+ 								const cArr = obj.geometry.attributes.color.array;
+ 								if (cArr.length >= 3) {
+ 									let r = cArr[0], g = cArr[1], b = cArr[2];
+ 									if (r > 1 || g > 1 || b > 1) { r /= 255; g /= 255; b /= 255; }
+ 									itemColor = "#" + toHex(r) + toHex(g) + toHex(b);
  								}
- 							} else if (vCount <= 10) {
- 								if (obj.material && obj.material.color) {
- 									lightColor = "#" + obj.material.color.getHexString();
- 								}
+ 							} else if (!itemColor && obj.material && obj.material.color && !obj.material.map) {
+ 								itemColor = "#" + obj.material.color.getHexString();
+ 							}
+ 						} else if (vCount <= 10) {
+ 							if (obj.material && obj.material.color) {
+ 								lightColor = "#" + obj.material.color.getHexString();
  							}
  						}
- 						if (obj.isLight && obj.color) {
- 							lightColor = "#" + obj.color.getHexString();
- 						}
- 						if (obj.type === 'Sprite' && obj.material && obj.material.color) {
- 							lightColor = "#" + obj.material.color.getHexString();
- 						}
- 						if (obj[childrenKey] && obj[childrenKey].length > 0) {
- 							for (const sub of obj[childrenKey]) scanItem(sub);
- 						}
- 					};
- 					for (const child of entity[childrenKey]) scanItem(child);
- 				} catch(e) {}
- 				entity._cachedVoxelCount = voxelCount;
- 				entity._cachedItemColor = itemColor;
- 				entity._cachedLightColor = lightColor;
- 				entity._lastItemChildCount = itemChildCount;
- 			} else {
- 				voxelCount = entity._cachedVoxelCount || 0;
- 				itemColor = entity._cachedItemColor || "";
- 				lightColor = entity._cachedLightColor || "";
- 			}
+ 					}
+ 					if (obj.isLight && obj.color) {
+ 						lightColor = "#" + obj.color.getHexString();
+ 					}
+ 					if (obj.type === 'Sprite' && obj.material && obj.material.color) {
+ 						lightColor = "#" + obj.material.color.getHexString();
+ 					}
+ 					if (obj[childrenKey] && obj[childrenKey].length > 0) {
+ 						for (const sub of obj[childrenKey]) scanItem(sub);
+ 					}
+ 				};
+ 				for (const child of entity[childrenKey]) scanItem(child);
+ 			} catch(e) {}
  			if (!itemColor) itemColor = "#ffffff";
  			if (!lightColor) lightColor = "#000000";
  			const lookupKeyExact = voxelCount + "_" + itemColor;
