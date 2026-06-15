@@ -2454,12 +2454,10 @@ const savedGhostQuat = new THREE.Quaternion();
  }
  setInterval(adBlock, 500);
 
- let _posKeys = null;
  function key2pos(source, out) {
- 	if (!_posKeys) _posKeys = Object.keys(source);
- 	const a = source[_posKeys[0]], b = source[_posKeys[1]], c = source[_posKeys[2]];
- 	if (out) return out.set(a, b, c);
- 	return new THREE.Vector3(a, b, c);
+ 	const values = Object.values(source);
+ 	if (out) return out.set(values[0], values[1], values[2]);
+ 	return new THREE.Vector3(values[0], values[1], values[2]);
  }
 
  const cube = new THREE.Mesh(boxPlayerGeometry, boxMeshMats.self);
