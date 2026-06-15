@@ -3908,14 +3908,14 @@ const savedGhostQuat = new THREE.Quaternion();
  			if (!entity.myObject3D.visible) continue;
  			if (entity.isPlayer && (entity.ennemy || qeqehaxConfig.allEnnemies)) {
  				const triggerMesh = entity.myObject3D.triggerMesh;
- 				key2pos(entity.position, _tmpTriggerPos);
+ 				const basePos = key2pos(entity.position);
  				const halfHeight = triggerMesh.scale.y / 2;
  				triggerMesh.isTemp = true;
- 				triggerMesh.position.x = entity.predictedTargetPosition.x - _tmpTriggerPos.x;
- 				triggerMesh.position.y = entity.predictedTargetPosition.y - _tmpTriggerPos.y + halfHeight;
- 				triggerMesh.position.z = entity.predictedTargetPosition.z - _tmpTriggerPos.z;
+ 				triggerMesh.position.x = entity.predictedTargetPosition.x - basePos.x;
+ 				triggerMesh.position.y = entity.predictedTargetPosition.y - basePos.y + halfHeight;
+ 				triggerMesh.position.z = entity.predictedTargetPosition.z - basePos.z;
  				const hit = raycaster.intersectObject(triggerMesh);
- 				triggerMesh.position.copy(_tmpTriggerPos);
+ 				triggerMesh.position = basePos;
  				if (hit.length) {
  					hasHit = true;
  					if (entity.friend) {
