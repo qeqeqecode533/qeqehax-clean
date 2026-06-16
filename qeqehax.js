@@ -2155,6 +2155,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	} else {
  		startDelay = 0;
  	}
+  targetDistance = 6767;
  	switch (qeqehaxConfig.gunDelay) {
  		case 0:
  			fireDelay = 0;
@@ -3570,7 +3571,7 @@ const savedGhostQuat = new THREE.Quaternion();
  								let wallDepth = 1e9;
  								entity._raycastCenter = centerTarget;
  								entity._raycastOffsets = null;
- 								entity._raycastIsSniper = qeqehaxConfig.gunDelay == 2;
+ 								entity._raycastIsSniper = qeqehaxConfig.gunDelay == 3;
  								for (const chunk of chunks) {
  									chunk.material.side = THREE.DoubleSide;
  									if (raycaster.ray.intersectsBox(chunk.box)) {
@@ -3587,7 +3588,7 @@ const savedGhostQuat = new THREE.Quaternion();
  								}
  								if (qeqehaxConfig.waterFix && totalHits === 1) behindBlock = false;
  								if (behindBlock && qeqehaxConfig.multiPoint) {
- 									const off = qeqehaxConfig.gunDelay == 2 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
+ 									const off = qeqehaxConfig.gunDelay == 3 ? qeqehaxConfig.multiPointOffsetForSniper : qeqehaxConfig.multiPointOffset;
  									if (!entity._offsetVecs) {
  										entity._offsetVecs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
  									}
@@ -3919,7 +3920,7 @@ const savedGhostQuat = new THREE.Quaternion();
  		wasAimbotActive = false;
  	}
 
- 	const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 2));
+ 	const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 3));
  	let targetDistance = -1;
  	if (shouldTrigger) {
     _tmpVec3B.copy(camera.position);
