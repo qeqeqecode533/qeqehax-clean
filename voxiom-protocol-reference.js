@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // ══════════════════════════════════════════════════════════════════════════════
 //
 //  VOXIOM.IO WEBSOCKET PROTOCOL REFERENCE
@@ -772,6 +771,99 @@ function runExample() {
 //
 //   // Item ID comes from INV_UPDATE (0x20) or LOOT_DROP (0x24) packets
 //   ws.send(buildPickup(0x2A));
+
+// ╔════════════════════════════════════════════════════════════════════════════╗
+// ║  8. PACKET MANIPULATION: FINDINGS & LIMITATIONS                           ║
+// ╚════════════════════════════════════════════════════════════════════════════╝
+//
+// Two experimental scripts were built to test the boundaries of the protocol.
+// The results reveal important constraints about how the server processes ticks.
+//
+// ──────────────────────────────────────────────────────────────────────────────
+// 8.1  SHOOT DELAY (works)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Concept: delay the SHOOT action by N ms without delaying movement/jump/etc.
+//
+// Implementation: on each outgoing tick, strip the SHOOT bit from byte 20
+// and send immediately (movement goes through with zero delay). Queue the
+// SHOOT action and re-inject it into a future tick when the delay expires.
+//
+//   Tick at T+0ms:    JUMP + SHOOT + SPRINT → strip SHOOT → send JUMP + SPRINT
+//   Tick at T+50ms:   JUMP + SPRINT         → no SHOOT, send as-is
+//   Tick at T+100ms:  JUMP + SPRINT         → delay expired, inject SHOOT
+//                                              → send JUMP + SHOOT + SPRINT
+//
+// Key finding from testing with 1000ms delay:
+//
+//   The server uses each PACKET'S pitch/yaw for bullet trajectory, not the
+//   player's current server-side rotation. When SHOOT was stripped at time T
+//   (aiming at target 1) and re-injected at T+1000ms (now aiming at target 2),
+//   the bullet hit target 2 — because the re-injected SHOOT rode on a tick
+//   whose pitch/yaw pointed at target 2.
+//
+//   This confirms: hit detection is per-packet, using that packet's aim data.
+//
+// ──────────────────────────────────────────────────────────────────────────────
+// 8.2  RAPID FIRE (does NOT work as intended)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Concept: multiply fire rate by injecting extra shoot-only packets between
+// normal ticks. For a 3x multiplier, send the original tick plus 2 extra
+// packets containing only SHOOT (movement set to STILL, pitch/yaw copied
+// for correct aim).
+//
+// What was expected:
+//   Extra packets only carry SHOOT (0x02) with STILL movement (0x7F).
+//   Since movement/rotation/inventory updates from duplicate-seq packets
+//   are rejected (confirmed via testing), only the SHOOT action should
+//   register. Normal movement should be unaffected.
+//
+// What actually happens:
+//   ┌─────────────────────────────────────────────────────────────────────┐
+//   │  RAPID FIRE BREAKS MOVEMENT.                                       │
+//   │                                                                     │
+//   │  The server processes every received tick as a full game state      │
+//   │  update, not as isolated action events. Each tick occupies a        │
+//   │  processing "slot" — even if its movement bytes are STILL (0x7F).  │
+//   │                                                                     │
+//   │  With 3x multiplier: for every 1 real tick with actual movement,   │
+//   │  the server sees 2 extra ticks with STILL movement. The server     │
+//   │  averages or interleaves these, effectively diluting real movement │
+//   │  inputs with STILL inputs. Result: the player moves in choppy,     │
+//   │  stuttery bursts or barely moves at all.                           │
+//   │                                                                     │
+//   │  The SHOOT actions DO register (more hits), but the movement       │
+//   │  penalty makes the player nearly immobile — a fatal tradeoff in    │
+//   │  any game mode.                                                     │
+//   └─────────────────────────────────────────────────────────────────────┘
+//
+// Why this happens:
+//
+//   The server does NOT treat actions independently from ticks. A tick is
+//   an atomic unit — all fields (movement, rotation, actions) are processed
+//   together. There is no way to send "just an action" without also sending
+//   a position/movement update. Even STILL (0x7F) is a movement update
+//   that says "player is not moving," and the server respects that.
+//
+//   Think of it like this:
+//     Normal:    [MOVE] [MOVE] [MOVE] [MOVE]  → smooth movement
+//     3x rapid:  [MOVE] [STILL] [STILL] [MOVE] [STILL] [STILL]  → jittery
+//
+//   The extra STILL ticks are not ignored — they actively override the
+//   real movement ticks, creating a 1:2 ratio of real movement to stalls.
+//
+// Conclusion:
+//
+//   Rapid fire via packet injection is NOT viable in this protocol. The
+//   tick-based architecture makes it impossible to increase fire rate
+//   without proportionally degrading movement. The server's per-tick
+//   processing model bundles all state together — you cannot surgically
+//   inject one action without side effects on all others.
+//
+//   Shoot delay (section 8.1) works because it operates within the normal
+//   tick rate — it just shuffles WHEN the SHOOT bit appears, without
+//   adding extra ticks.
 
 // ── Run the example if executed directly ─────────────────────────────────────
 if (require.main === module) {
