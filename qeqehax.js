@@ -481,10 +481,11 @@
  			key: 'gunDelay',
  			options: {
  				None: 0,
- 				Normal: 1,
- 				Sniper: 2,
- 				EliteAR: 3,
- 				Surge: 4
+ 				Combat: 1,
+        Tactical: 2,
+ 				Sniper: 3,
+ 				EliteAR: 4,
+ 				Surge: 5
  			}
  		},
  		{
@@ -1675,11 +1676,13 @@ input[type="range"]:hover::-moz-range-thumb {
  							Object.defineProperty(Object.prototype, key, {
  								get: () => {
                   let diff = Math.abs(performance.now() - last - fpsCounter.frameTime);
+                  last = performance.now();
                   if (diff > fpsCounter.frameTime && qeqehaxConfig.noRecoil !== 2) {
                     isShootFrame = true;
                     bulletsFired++;
                   }
                   last = performance.now();
+                  console.log(diff);
                   if (qeqehaxConfig.noRecoil === 2) {
                     isShootFrame = true
                     bulletsFired++;
@@ -2157,19 +2160,23 @@ input[type="range"]:hover::-moz-range-thumb {
  			fireDelay = 0;
  			break;
  		case 1:
- 			if (targetDistance > 35) fireDelay = 200 + Math.min(50, targetDistance - 35) * 2;
+ 			if (targetDistance > 30) fireDelay = 200;
  			else fireDelay = 0;
  			break;
  		case 2:
- 			fireDelay = 50;
- 			break;
- 		case 3:
- 			if (targetDistance > 25) fireDelay = 400 + Math.min(50, targetDistance - 25) * 2;
+ 			if (targetDistance > 35) fireDelay = 170;
  			else fireDelay = 0;
  			break;
+ 		case 3:
+ 			fireDelay = 50;
+ 			break;
  		case 4:
- 			if (targetDistance > 50) fireDelay = 520;
- 			else if (targetDistance > 25) fireDelay = 260;
+ 			if (targetDistance > 25) fireDelay = 420;
+ 			else fireDelay = 0;
+ 			break;
+ 		case 5:
+ 			if (targetDistance > 40) fireDelay = 480;
+ 			else if (targetDistance > 20) fireDelay = 240;
  			else fireDelay = 0;
  			break;
  		default:
@@ -2645,7 +2652,7 @@ const savedGhostQuat = new THREE.Quaternion();
  const _GUN_LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
  const _GUN_HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgcxZWu6um5dY0k27Is25IlW7bxIcsyBmxAYAIOOMbG/p";
  const gunModeMap = new Map([
- 	[_GUN_CAR, 1], [_GUN_TAR, 1], [_GUN_SAR, 4], [_GUN_EAR, 3], [_GUN_LSR, 2], [_GUN_HSR, 2]
+ 	[_GUN_CAR, 1], [_GUN_TAR, 2], [_GUN_SAR, 5], [_GUN_EAR, 4], [_GUN_LSR, 3], [_GUN_HSR, 3]
  ]);
 
  const blockColors = {
