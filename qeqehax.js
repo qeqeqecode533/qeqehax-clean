@@ -1819,7 +1819,6 @@ input[type="range"]:hover::-moz-range-thumb {
  										bulletsFired++;
  									}
  									last = performance.now();
- 									console.log(diff);
  									if (qeqehaxConfig.noRecoil === 2) {
  										isShootFrame = true
  										bulletsFired++;
@@ -4166,7 +4165,7 @@ input[type="range"]:hover::-moz-range-thumb {
  	let realRot = xyz2YawPitch(worldCamera);
 
  	if (aimbotActive) {
- 		const randomOffset = 0.1;
+ 		const randomOffset = 0;
  		aimbotTarget.target.x += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.y += Math.random() * (randomOffset * 2) - randomOffset;
  		aimbotTarget.target.z += Math.random() * (randomOffset * 2) - randomOffset;
@@ -4440,7 +4439,6 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  	});
  	childrenToRemove.forEach(child => {
- 		console.log("Removed from scene:", child);
  		disposeObject(child);
  		scene.remove(child);
  	});
