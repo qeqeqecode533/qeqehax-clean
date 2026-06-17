@@ -602,7 +602,7 @@
  				Combat: 1,
  				Tactical: 2,
  				Sniper: 3,
- 				EliteAR: 4,
+ 				Elite: 4,
  				Surge: 5
  			}
  		},
@@ -2344,7 +2344,6 @@ input[type="range"]:hover::-moz-range-thumb {
  	} else {
  		startDelay = 0;
  	}
- 	targetDistance = 6767;
  	switch (qeqehaxConfig.gunDelay) {
  		case 0:
  			fireDelay = 0;
