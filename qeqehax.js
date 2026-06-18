@@ -2862,6 +2862,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let indexToCheck = 0;
  window.specTarg = '';
  const entityLastPositions = new Map();
+ const MAX_LAST_POSITIONS = 5;
  let lastFov = 60;
  let lastAmmo = -1;
  let raycastFrame = 0;
@@ -3519,14 +3520,14 @@ input[type="range"]:hover::-moz-range-thumb {
  		}
  		if (entity.isPlayer) {
  			entity.myObject3D.box2d.lookAt(camera.position);
- 			if (!entity.lastPosition) entity.lastPosition = entity.myObject3D.position.clone();
+ 			if (!entity.lastPositions) entity.lastPositions = [entity.myObject3D.position.clone()];
  			if (entityLastPositions.has(entity.hash)) {
  				const lastPos = entityLastPositions.get(entity.hash);
  				_tmpVec3B.subVectors(key2pos(entity.position, _tmpVec3C), lastPos);
  				if (!entity.velocity) entity.velocity = new THREE.Vector3(0, 0, 0);
  				entity.velocity.lerp(_tmpVec3B, 0.7);
- 				if (!entity.lastPosition) entity.lastPosition = new THREE.Vector3();
- 				entity.lastPosition.copy(lastPos);
+ 				entity.lastPositions.unshift(lastPos.clone());
+ 				if (entity.lastPositions.length > MAX_LAST_POSITIONS) entity.lastPositions.length = MAX_LAST_POSITIONS;
  				lastPos.copy(_tmpVec3C);
  			} else {
  				entityLastPositions.set(entity.hash, key2pos(entity.position));
@@ -3538,7 +3539,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				entity.predictedTargetPosition.addScaledVector(entity.velocity, mtp * (fpsCounter.fps / 60));
  			} else {
  				const scale = mtp * (fpsCounter.fps / 60);
- 				_tmpVec3B.copy(entity.predictedTargetPosition).sub(entity.lastPosition);
+ 				_tmpVec3B.copy(entity.predictedTargetPosition).sub(entity.lastPositions[0]);
  				entity.predictedTargetPosition.addScaledVector(_tmpVec3B, scale);
  			}
 
@@ -3602,7 +3603,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  			// Bone manipulation (disabled)
  			// for (let i = 0; i < skinnedMesh.skeleton.bones.length; i++) {
- 			// 	if (positionsAreEqual(entity.lastPosition, key2pos(entity.position))) break;
+ 			// 	if (positionsAreEqual(entity.lastPositions[0], key2pos(entity.position))) break;
  			// 	if (i === 4) continue;
  			// 	let bone = skinnedMesh.skeleton.bones[i];
  			// 	bone.rotation.set(bone.rotation._x + delta, bone.rotation._y + 0, bone.rotation._z + 0);
@@ -3614,7 +3615,7 @@ input[type="range"]:hover::-moz-range-thumb {
  				first = false;
  				if (aimKey) {
  					key2pos(entity.position, _tmpVec3B);
- 					let speed = _tmpVec3B.y - entity.lastPosition.y;
+ 					let speed = _tmpVec3B.y - entity.lastPositions[0].y;
  					if (speed >= 0.1 && (qeqehaxConfig.autoHvH === 1 || qeqehaxConfig.autoHvH === 3)) {
  						// Simulate spacebar press
  						document.dispatchEvent(new KeyboardEvent('keydown', {
@@ -3918,8 +3919,8 @@ input[type="range"]:hover::-moz-range-thumb {
  					}
  				}
  			}
- 			if (!entity.lastPosition) entity.lastPosition = new THREE.Vector3();
- 			entity.lastPosition.copy(entity.myObject3D.position);
+ 			if (!entity.lastPositions) entity.lastPositions = [new THREE.Vector3()];
+ 			entity.lastPositions[0].copy(entity.myObject3D.position);
  		} else if (entity.isItem && qeqehaxConfig.showItems && itemLimit > 0) {
  			if (!entity.itemBox) {
  				const innerMat = new THREE.MeshBasicMaterial({
