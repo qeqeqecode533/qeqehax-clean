@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // ══════════════════════════════════════════════════════════════════════════════
 //
 //  VOXIOM.IO WEBSOCKET PROTOCOL REFERENCE
@@ -103,9 +104,13 @@ const HEARTBEAT = Buffer.from([0x06]);
 //   Offset  Size  Type       Field
 //   ──────  ────  ─────────  ──────────────────────────────────────────────
 //   0-4     5     uint40 BE  Sequence number (incrementing counter)
-//   5-8     4     zeros      Padding (always 0x00 0x00 0x00 0x00)
+//   5-8     4     float32 BE Yaw (horizontal aim: camera direction, radians)
 //   9-12    4     float32 BE Pitch (vertical aim: -π/2=down, 0=horizon, +π/2=up)
-//   13-16   4     float32 BE Yaw (horizontal aim: 0 to 2π, wraps)
+//   13-16   4     float32 BE Game accumulator (~24 rad/sec, NOT look direction)
+//   17      1     uint8      Move X axis
+//   18      1     uint8      Move Z axis
+//   19      1     uint8      Packet subtype
+//   20      1     uint8      Action bitmask
 //   17      1     uint8      Move X axis
 //   18      1     uint8      Move Z axis
 //   19      1     uint8      Packet subtype
@@ -180,17 +185,22 @@ function buildTick(state, opts = {}) {
     buf.writeUInt8(Math.floor(state.seq / 0x100000000) & 0xFF, 0);
     buf.writeUInt32BE(state.seq >>> 0, 1);
 
-    // Padding (bytes 5-8 always zero)
-    // buf[5..8] already 0 from Buffer.alloc
+    // Yaw: float32 big-endian at bytes 5-8
+    // Camera horizontal direction in radians
+    // Derived from quaternion: atan2(2(wy+xz), 1-2(xx+yy))
+    buf.writeFloatBE(state.yaw, 5);
 
-    // Pitch: float32 big-endian, range roughly -π/2 to +π/2
+    // Pitch: float32 big-endian at bytes 9-12
     //   -π/2 (-1.5708) = looking straight down
     //   0              = looking at horizon
     //   +π/2 (+1.5708) = looking straight up
+    // Derived from quaternion: asin(2(wx-yz))
     buf.writeFloatBE(state.pitch, 9);
 
-    // Yaw: float32 big-endian, range 0 to 2π (wraps continuously)
-    buf.writeFloatBE(state.yaw, 13);
+    // Game accumulator: float32 big-endian at bytes 13-16
+    // Increases at ~24 rad/sec regardless of input. NOT the look direction.
+    // The server may use this for timing or anti-cheat. Previously mistaken for yaw.
+    buf.writeFloatBE(state.accum || 0, 13);
 
     // Movement axes
     buf.writeUInt8(opts.moveX !== undefined ? opts.moveX : MOVE.STILL, 17);
@@ -304,8 +314,8 @@ function buildPickup(itemId) {
 //
 //   Opcode  Label          Size         Description
 //   ──────  ─────────────  ───────────  ──────────────────────────────────────
-//   0x01    ENTITY_UPD     8-84B        Entity state changes (spawns, deaths)
-//   0x02    PLAYER_POS     17-110B      Player position broadcasts
+//   0x01    ENTITY_UPD     8/32/38/86B  Own-player position (32B) or entity batch (86B+)
+//   0x02    PLAYER_POS     17-110B      Other players' position broadcasts
 //   0x04    PLAYER_DATA    variable     Player metadata
 //   0x05    BLOCK_CHANGE   15B          Block placed or broken
 //   0x07    HB_ACK         1B           Heartbeat acknowledgment
@@ -328,7 +338,59 @@ function buildPickup(itemId) {
 //   0x25    ENTITY_STATE   6B           Entity kill-state (hit/knocked/dead)
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.1  BLOCK_CHANGE (0x05, 15 bytes)
+// 3.1  ENTITY_UPD — OWN POSITION (0x01, 32 bytes)
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// The primary source of the player's own world position. Sent by the server
+// at ~20Hz. Confirmed via two independent sniffer captures (solo and
+// multi-player) by matching the last packet's float32 values against known
+// screen coordinates.
+//
+//   Offset  Size  Type       Field
+//   ──────  ────  ─────────  ──────────────────────────────────────────────
+//   0       1     uint8      0x01 (opcode)
+//   1       1     uint8      Entity flags (0x01 = single entity)
+//   2       1     uint8      State byte (0x82–0x87, varies per tick)
+//   3-4     2     zeros      Padding
+//   5-6     2     uint16     Sequence counter (incrementing)
+//   7       1     uint8      Sub-flags (0x01, 0x02, or 0x03)
+//   8-11    4     float32 BE X position (world coordinates)      ← CONFIRMED
+//   12-15   4     float32 BE Y position (world coordinates)      ← CONFIRMED
+//   16-19   4     float32 BE Z position (world coordinates)      ← CONFIRMED
+//   20-23   4     float32 BE Velocity X (small values, ~±0.5)
+//   24-27   4     float32 BE Velocity Y (0 when grounded)
+//   28-31   4     float32 BE Velocity Z (small values, ~±0.5)
+//
+// Other sizes observed for opcode 0x01:
+//   8B   — state-only update (no position), format: 01 00 03 00 00 00 [seq] [flags]
+//   38B  — extended update (32B + 6B extra, e.g. damage/knockback event)
+//   86B  — initial entity batch on join (byte 1 = entity count, e.g. 0x08 = 8 entities)
+//
+// In multi-player lobbies, the 32B packets are EXCLUSIVELY the player's own
+// position — other entities arrive via larger 0x01 batches (86B) or via
+// PLAYER_POS (0x02). This was verified by checking 68 consecutive 32B packets
+// in an active lobby: zero discontinuities, all positions formed a smooth path.
+//
+// To extract own position: filter for opcode 0x01 with length >= 32, then
+// read float32 BE at offsets 8, 12, 16.
+
+function parseEntityPos(buf) {
+    if (buf.length < 32) return null;
+    return {
+        flags:    buf[1],
+        state:    buf[2],
+        seq:      (buf[5] << 8) | buf[6],
+        x:        buf.readFloatBE(8),
+        y:        buf.readFloatBE(12),
+        z:        buf.readFloatBE(16),
+        velX:     buf.length >= 24 ? buf.readFloatBE(20) : 0,
+        velY:     buf.length >= 28 ? buf.readFloatBE(24) : 0,
+        velZ:     buf.length >= 32 ? buf.readFloatBE(28) : 0,
+    };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.2  BLOCK_CHANGE (0x05, 15 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Type      Field
@@ -350,7 +412,7 @@ function parseBlockChange(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.2  HIT_EVENT (0x08, 14 bytes)
+// 3.3  HIT_EVENT (0x08, 14 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Type       Field
@@ -370,7 +432,7 @@ function parseHitEvent(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.3  SYSTEM_MSG (0x0B, variable)
+// 3.4  SYSTEM_MSG (0x0B, variable)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size      Field
@@ -393,7 +455,7 @@ function parseSystemMsg(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.4  MATCH_TIMER (0x0D, 52 bytes)
+// 3.5  MATCH_TIMER (0x0D, 52 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Field
@@ -428,7 +490,7 @@ function parseMatchTimer(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.5  INV_UPDATE (0x20, 6 bytes)
+// 3.6  INV_UPDATE (0x20, 6 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Field
@@ -445,7 +507,7 @@ function parseInvUpdate(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.6  KILL_EVENT (0x22, ~30 bytes)
+// 3.7  KILL_EVENT (0x22, ~30 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Field
@@ -466,7 +528,7 @@ function parseKillEvent(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.7  ENTITY_STATE (0x25, 6 bytes)
+// 3.8  ENTITY_STATE (0x25, 6 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Field
@@ -492,7 +554,7 @@ function parseEntityState(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.8  LOOT_DROP (0x24, 17 bytes)
+// 3.9  LOOT_DROP (0x24, 17 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   Offset  Size  Type      Field
@@ -510,7 +572,7 @@ function parseLootDrop(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.9  ITEM_DESPAWN (0x21, 5 bytes)
+// 3.10  ITEM_DESPAWN (0x21, 5 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 //   0x21 0x00 0x00 0x00 [item_id]
@@ -518,7 +580,7 @@ function parseLootDrop(buf) {
 //   Server notifies that a ground item has been removed (picked up or expired).
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.10  CHAT_RECV (0x1C, variable)
+// 3.11  CHAT_RECV (0x1C, variable)
 // ──────────────────────────────────────────────────────────────────────────────
 //
 // Relayed chat message from another player. Structure similar to SYSTEM_MSG
@@ -593,6 +655,7 @@ function parseIncoming(buf) {
     let data = {};
 
     switch (opcode) {
+        case 0x01: if (buf.length >= 32) data = parseEntityPos(buf); else data = { size: buf.length, subtype: 'state-only' }; break;
         case 0x05: data = parseBlockChange(buf); break;
         case 0x07: data = { ack: true }; break;
         case 0x08: data = parseHitEvent(buf); break;
@@ -878,7 +941,7 @@ module.exports = {
     // Builders
     buildTick, buildChat, buildPickup, buildPlaceModeCycle,
     // Parsers
-    parseIncoming, parseBlockChange, parseHitEvent, parseSystemMsg,
+    parseIncoming, parseEntityPos, parseBlockChange, parseHitEvent, parseSystemMsg,
     parseMatchTimer, parseInvUpdate, parseKillEvent, parseLootDrop,
     parseEntityState,
 };
