@@ -113,4 +113,3 @@ THREE.js overlay userscript for voxiom.io (Tampermonkey, `@require three@0.150.0
 2. **scanWeapon/scanItem caching by child count doesn't work** — weapon switches swap geometries deeper in hierarchy without changing top-level child count.
 3. **triggerMesh.position = basePos** — must use reference replacement, not `.copy()`. The original pattern intentionally replaces the position object.
 4. **entity.logged flow is critical** — the `!entity.logged` block at line ~3422 sets `logged=true` only for items. Players must fall through with `logged` still false to reach the ESP creation block at line ~3428. Breaking this flow (e.g., setting `logged=true` unconditionally) kills all player ESP.
-5. **Merge conflicts with main** — main has an older version using `espConfig`. Always keep the feature branch version (`qeqehaxConfig`). Use `-X ours` or `git checkout <feature-commit> -- qeqehax.js` when resolving.
