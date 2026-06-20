@@ -26,7 +26,7 @@ THREE.js overlay userscript for voxiom.io (Tampermonkey, `@require three@0.150.0
 - `saveConfig()` also sets `hackListDirty = true` (line 1445)
 
 ### Key Data Structures
-| What | Line | Notes |
+| What | Line(roughly) | Notes |
 |------|------|-------|
 | `qeqehaxConfig` | ~134 | Main config object, ~70 keys |
 | `_tmpVec3A/B/C/D` | 2468-2471 | Pre-allocated reusable temp vectors |
