@@ -1729,12 +1729,12 @@ input[type="range"]:hover::-moz-range-thumb {
      configChanged = true;
    }
    if (e.key === '[' || e.key === '{') {
-     qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay + 1) % 5;
+     qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay + 1) % 6;
      configChanged = true;
    }
    if (e.key === ']' || e.key === '}') {
      qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay - 1);
-     while (qeqehaxConfig.gunDelay < 0) qeqehaxConfig.gunDelay += 5;
+     while (qeqehaxConfig.gunDelay < 0) qeqehaxConfig.gunDelay += 6;
      configChanged = true;
    }
    if (e.key === 'ArrowDown') {
@@ -3265,7 +3265,7 @@ input[type="range"]:hover::-moz-range-thumb {
      const distanceB = getDist(camera.position, b.position, false);
      return distanceB - distanceA;
    });
-   const shouldAimbot = qeqehaxConfig.aimbot === 3 || (qeqehaxConfig.aimbot === 1 && aimKey) || (qeqehaxConfig.aimbot === 2);
+   const shouldAimbot = (qeqehaxConfig.aimbot === 1 && aimKey) || (qeqehaxConfig.aimbot === 2);
 
    let zoom = qeqehaxConfig.zoom;
    if (keyDown('n')) {
