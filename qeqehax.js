@@ -187,6 +187,7 @@
    thirdPerson: 0,
    multiPoint: false,
    waterFix: false,
+   sniperNoPrediction: false,
    silentAim: false,
    ghostEsp: true,
    ghostTracers: true,
@@ -645,6 +646,11 @@
        type: 'checkbox',
        label: 'Water Fix',
        key: 'waterFix'
+     },
+     {
+       type: 'checkbox',
+       label: 'Sniper No Predict',
+       key: 'sniperNoPrediction'
      },
      {
        type: 'checkbox',
@@ -3794,7 +3800,7 @@ input[type="range"]:hover::-moz-range-thumb {
        }
 
        const pos = _entityPos;
-       if (qeqehaxConfig.prediction > 0) {
+       if (qeqehaxConfig.prediction > 0 && !(qeqehaxConfig.sniperNoPrediction && qeqehaxConfig.gunDelay === 3)) {
          pos.copy(entity.predictedTargetPosition);
        } else {
          key2pos(entity.position, pos);
