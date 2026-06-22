@@ -4273,7 +4273,7 @@ input[type="range"]:hover::-moz-range-thumb {
      wasAimbotActive = false;
    }
 
-   const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-6) || !(qeqehaxConfig.gunDelay === 3));
+   const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 3));
    let targetDistance = -1;
    if (shouldTrigger) {
      _tmpVec3B.copy(camera.position);
