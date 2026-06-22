@@ -187,6 +187,7 @@
    thirdPerson: 0,
    multiPoint: false,
    waterFix: false,
+   sniperNoPrediction: false,
    silentAim: false,
    ghostEsp: true,
    ghostTracers: true,
@@ -209,7 +210,10 @@
    markPosition: false,
    targetOrder: 0,
    smartTargeting: true,
-   autoReload: false
+   autoReload: false,
+   ignoreBots: true,
+   botYaw: 0,
+   botPitch: 0
  };
 
  window.globalItemDict = {
@@ -648,6 +652,11 @@
      },
      {
        type: 'checkbox',
+       label: 'Sniper No Predict',
+       key: 'sniperNoPrediction'
+     },
+     {
+       type: 'checkbox',
        label: 'Multipoint',
        key: 'multiPoint'
      },
@@ -961,6 +970,27 @@
        min: 20,
        max: 160,
        step: 0.1
+     },
+     {
+       type: 'slider',
+       label: 'Bot Yaw',
+       key: 'botYaw',
+       min: -180,
+       max: 180,
+       step: 0.1
+     },
+     {
+       type: 'slider',
+       label: 'Bot Pitch',
+       key: 'botPitch',
+       min: -90,
+       max: 90,
+       step: 0.1
+     },
+     {
+       type: 'checkbox',
+       label: 'Ignore Bots',
+       key: 'ignoreBots'
      },
      {
        type: 'checkbox',
@@ -1729,12 +1759,12 @@ input[type="range"]:hover::-moz-range-thumb {
      configChanged = true;
    }
    if (e.key === '[' || e.key === '{') {
-     qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay + 1) % 5;
+     qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay + 1) % 6;
      configChanged = true;
    }
    if (e.key === ']' || e.key === '}') {
      qeqehaxConfig.gunDelay = (qeqehaxConfig.gunDelay - 1);
-     while (qeqehaxConfig.gunDelay < 0) qeqehaxConfig.gunDelay += 5;
+     while (qeqehaxConfig.gunDelay < 0) qeqehaxConfig.gunDelay += 6;
      configChanged = true;
    }
    if (e.key === 'ArrowDown') {
@@ -2739,6 +2769,21 @@ input[type="range"]:hover::-moz-range-thumb {
    }
  }
 
+function quaternion2YawPitch(object, q) {
+    const w = q._w;
+    const x = q._x;
+    const y = q._y;
+    const z = q._z;
+
+    // Forward vector (0,0,1) rotated by quaternion
+    const fx = 2 * (x * z + w * y);
+    const fy = 2 * (y * z - w * x);
+    const fz = 1 - 2 * (x * x + y * y);
+
+    object.yaw = Math.atan2(fx, fz);
+    object.pitch = Math.asin(-fy);
+}
+
  const yawPitchDummy = new THREE.PerspectiveCamera();
  const _ypxDir = new THREE.Vector3();
 
@@ -3265,7 +3310,7 @@ input[type="range"]:hover::-moz-range-thumb {
      const distanceB = getDist(camera.position, b.position, false);
      return distanceB - distanceA;
    });
-   const shouldAimbot = qeqehaxConfig.aimbot === 3 || (qeqehaxConfig.aimbot === 1 && aimKey) || (qeqehaxConfig.aimbot === 2);
+   const shouldAimbot = (qeqehaxConfig.aimbot === 1 && aimKey) || (qeqehaxConfig.aimbot === 2);
 
    let zoom = qeqehaxConfig.zoom;
    if (keyDown('n')) {
@@ -3411,6 +3456,14 @@ input[type="range"]:hover::-moz-range-thumb {
        const targetVector = _tmpVec3B.set(0, 0, -1).applyQuaternion(myDummy.quaternion);
        let angleDifference = cameraForward.angleTo(targetVector);
        lowestAngle = Math.min(lowestAngle, angleDifference);
+
+       const rot = xyz2YawPitch(skinnedMesh.skeleton.bones[5]);
+       // intentionally stored as degrees instead of radians.
+       entity.yaw = rot.yaw * 180 / Math.PI;
+       entity.pitch = rot.pitch * 180 / Math.PI;
+
+       const tol = 0.01;
+       entity.bot = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
      }
      if (entity.itemBox) entity.itemBox.keep.bool = true;
    });
@@ -3794,7 +3847,7 @@ input[type="range"]:hover::-moz-range-thumb {
        }
 
        const pos = _entityPos;
-       if (qeqehaxConfig.prediction > 0) {
+       if (qeqehaxConfig.prediction > 0 && !(qeqehaxConfig.sniperNoPrediction && qeqehaxConfig.gunDelay === 3)) {
          pos.copy(entity.predictedTargetPosition);
        } else {
          key2pos(entity.position, pos);
@@ -4267,7 +4320,7 @@ input[type="range"]:hover::-moz-range-thumb {
      wasAimbotActive = false;
    }
 
-   const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-6) || !(qeqehaxConfig.gunDelay === 3));
+   const shouldTrigger = ((qeqehaxConfig.triggerBot === 1 && aimKey) || (qeqehaxConfig.triggerBot === 2)) && ((worldCamera.fov < 30 && deltaFov < 1e-5) || !(qeqehaxConfig.gunDelay === 3));
    let targetDistance = -1;
    if (shouldTrigger) {
      _tmpVec3B.copy(camera.position);
