@@ -165,6 +165,7 @@
                     <option value="lag">BSG CTG LAG</option>
                     <option value="pillar">PILLAR BOT</option>
                     <option value="feed">FEED</option>
+                    <option value="roam">ROAM</option>
                     <option value="farm">FARM</option>
                     <option value="swarm">SWARM</option>
                 </select>
@@ -256,6 +257,12 @@
             info1: 'HANDSHAKE \u203a 03 87 05 02 06 (SAME AS LAG)',
             info2: 'BEHAVIOR \u203a READ POS \u00b7 AIM AT WAYPOINT \u00b7 SPRINT'
         },
+        roam: {
+            label: 'ROAM', handshake: new Uint8Array([0x03, 0x87, 0x05, 0x02, 0x06]),
+            heartbeatMs: 2500, tickMs: 50, slot: 0,
+            info1: 'HANDSHAKE \u203a 03 87 05 02 06 (SAME AS LAG)',
+            info2: 'BEHAVIOR \u203a FIXED YAW/PITCH \u00b7 RANDOM WASD WALK'
+        },
         swarm: {
             label: 'SWARM', handshake: new Uint8Array([0x03, 0x87, 0x01, 0x00, 0x06]),
             heartbeatMs: null, noTick: true, slot: null,
@@ -263,6 +270,10 @@
             info2: 'BEHAVIOR \u203a RELAYS ALL PACKETS \u00b7 PER-BOT FIXED DELAY'
         }
     };
+
+    // ── Roam mode settings (degrees) ───────────────────────────
+    var roamYawDeg = 0;    // horizontal look direction in degrees
+    var roamPitchDeg = 0;  // vertical look direction in degrees (-90 = down, 0 = level, 90 = up)
 
     // ── Feed mode constants ──────────────────────────────────────
     var FEED_POINTS = [
@@ -288,7 +299,8 @@
         var dy = target.y - bot.pos.y;
         var dz = target.z - bot.pos.z;
         var distH = Math.sqrt(dx * dx + dz * dz);
-        bot.yaw = Math.atan2(dx, dz);
+        // Yaw convention: 0 = facing -Z, π = facing +Z
+        bot.yaw = Math.atan2(dx, -dz);
         if (bot.yaw < 0) bot.yaw += Math.PI * 2;
         bot.pitch = -Math.atan2(dy, distH);
         if (bot.pitch > Math.PI / 2) bot.pitch = Math.PI / 2;
@@ -326,11 +338,12 @@
 
     function applyModeUI() {
         var m = MODES[currentMode];
-        panel.classList.remove('mode-pillar', 'mode-farm', 'mode-swarm', 'mode-feed');
+        panel.classList.remove('mode-pillar', 'mode-farm', 'mode-swarm', 'mode-feed', 'mode-roam');
         if (currentMode === 'pillar') panel.classList.add('mode-pillar');
         if (currentMode === 'farm')   panel.classList.add('mode-farm');
         if (currentMode === 'swarm')  panel.classList.add('mode-swarm');
         if (currentMode === 'feed')   panel.classList.add('mode-feed');
+        if (currentMode === 'roam')   panel.classList.add('mode-roam');
         document.getElementById('vbm-mode-line-1').textContent = m.info1;
         document.getElementById('vbm-mode-line-2').textContent = m.info2;
     }
@@ -530,7 +543,31 @@
             bot.ws.send(buildPacket({ actions: 0x10, moveZ: 0xfe })); // SPRINT + FORWARD
         }
 
-        var tick = (mode === 'pillar') ? tickPillar : (mode === 'feed') ? tickFeed : (mode === 'farm') ? tickFarm : tickLag;
+        // Roam state
+        var roamZ = 0xfe, roamX = 0x7f, roamZTimer = 0, roamXTimer = 0, roamSlotTimer = 0;
+        function roamRandTicks() { return 20 + Math.floor(Math.random() * 60); }
+        function roamSlotTicks() { return 40 + Math.floor(Math.random() * 80); }
+
+        function tickRoam() {
+            if (!bot.ws || bot.ws.readyState !== 1) return;
+            bot.yaw = roamYawDeg * Math.PI / 180; bot.pitch = roamPitchDeg * Math.PI / 180; bot.accum = 0;
+            // Random slot swap (0-4)
+            roamSlotTimer--;
+            if (roamSlotTimer <= 0) {
+                bot.ws.send(buildPacket({ slot: Math.floor(Math.random() * 5) }));
+                roamSlotTimer = roamSlotTicks();
+            }
+            // W/S
+            roamZTimer--;
+            if (roamZTimer <= 0) { roamZ = roamZ === 0xfe ? 0x00 : 0xfe; roamZTimer = roamRandTicks(); }
+            // A/D
+            roamXTimer--;
+            if (roamXTimer <= 0) { roamX = roamX === 0xfe ? 0x00 : (roamX === 0x00 ? 0x7f : 0xfe); roamXTimer = roamRandTicks(); }
+            // JUMP every tick + movement
+            bot.ws.send(buildPacket({ actions: 0x01, moveX: roamX, moveZ: roamZ }));
+        }
+
+        var tick = (mode === 'pillar') ? tickPillar : (mode === 'feed') ? tickFeed : (mode === 'roam') ? tickRoam : (mode === 'farm') ? tickFarm : tickLag;
 
         try { bot.ws = new _OrigWebSocket(url); bot.ws.binaryType = 'arraybuffer'; }
         catch(e) { log('Bot #' + id + ' WS error: ' + e.message, 'error'); setCardState(id, 'ERR', 'dead'); return bot; }
