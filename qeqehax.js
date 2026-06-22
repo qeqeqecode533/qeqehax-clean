@@ -2793,7 +2793,7 @@ input[type="range"]:hover::-moz-range-thumb {
 
  function xyz2YawPitch(camera) {
    camera.getWorldDirection(_ypDir);
-   const yaw = Math.atan2(_ypDir.x, -_ypDir.z);
+   const yaw = Math.atan2(-_ypDir.x, -_ypDir.z);
    const pitch = Math.asin(_ypDir.y);
    return {
      yaw: yaw,
@@ -2812,7 +2812,7 @@ function quaternion2YawPitch(object, q) {
     const fy = 2 * (y * z - w * x);
     const fz = 1 - 2 * (x * x + y * y);
 
-    object.yaw = Math.atan2(fx, -fz);
+    object.yaw = Math.atan2(-fx, -fz);
     object.pitch = Math.asin(-fy);
 }
 
@@ -2822,7 +2822,7 @@ function quaternion2YawPitch(object, q) {
  function yawPitch2XYZ(cam) {
    const cosPitch = Math.cos(cam.pitch);
    _ypxDir.set(
-     Math.sin(cam.yaw) * cosPitch,
+     -Math.sin(cam.yaw) * cosPitch,
      Math.sin(cam.pitch),
      -Math.cos(cam.yaw) * cosPitch
    );
@@ -3811,7 +3811,7 @@ function quaternion2YawPitch(object, q) {
          // freecamRot = yawPitch2XYZ(freecamRot);
 
          if (!qeqehaxConfig.freelook) {
-           _tmpVec3B.set(Math.sin(freecamRot.yaw) * Math.cos(freecamRot.pitch), Math.sin(freecamRot.pitch), -Math.cos(freecamRot.yaw) * Math.cos(freecamRot.pitch));
+           _tmpVec3B.set(-Math.sin(freecamRot.yaw) * Math.cos(freecamRot.pitch), Math.sin(freecamRot.pitch), -Math.cos(freecamRot.yaw) * Math.cos(freecamRot.pitch));
            _tmpVec3B.add(clientCamera.position);
            clientCamera.lookAt(_tmpVec3B.x, _tmpVec3B.y, _tmpVec3B.z);
            key2pos(worldCamera.position, _tmpVec3B);
