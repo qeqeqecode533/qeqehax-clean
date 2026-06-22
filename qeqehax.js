@@ -210,7 +210,10 @@
    markPosition: false,
    targetOrder: 0,
    smartTargeting: true,
-   autoReload: false
+   autoReload: false,
+   ignoreBots: true,
+   botYaw: 0,
+   botPitch: 0
  };
 
  window.globalItemDict = {
@@ -967,6 +970,27 @@
        min: 20,
        max: 160,
        step: 0.1
+     },
+     {
+       type: 'slider',
+       label: 'Bot Yaw',
+       key: 'botYaw',
+       min: -180,
+       max: 180,
+       step: 0.1
+     },
+     {
+       type: 'slider',
+       label: 'Bot Pitch',
+       key: 'botPitch',
+       min: -90,
+       max: 90,
+       step: 0.1
+     },
+     {
+       type: 'checkbox',
+       label: 'Ignore Bots',
+       key: 'ignoreBots'
      },
      {
        type: 'checkbox',
@@ -2745,6 +2769,21 @@ input[type="range"]:hover::-moz-range-thumb {
    }
  }
 
+function quaternion2YawPitch(object, q) {
+    const w = q._w;
+    const x = q._x;
+    const y = q._y;
+    const z = q._z;
+
+    // Forward vector (0,0,1) rotated by quaternion
+    const fx = 2 * (x * z + w * y);
+    const fy = 2 * (y * z - w * x);
+    const fz = 1 - 2 * (x * x + y * y);
+
+    object.yaw = Math.atan2(fx, fz);
+    object.pitch = Math.asin(-fy);
+}
+
  const yawPitchDummy = new THREE.PerspectiveCamera();
  const _ypxDir = new THREE.Vector3();
 
@@ -3417,6 +3456,14 @@ input[type="range"]:hover::-moz-range-thumb {
        const targetVector = _tmpVec3B.set(0, 0, -1).applyQuaternion(myDummy.quaternion);
        let angleDifference = cameraForward.angleTo(targetVector);
        lowestAngle = Math.min(lowestAngle, angleDifference);
+
+       const rot = xyz2YawPitch(skinnedMesh.skeleton.bones[5]);
+       // intentionally stored as degrees instead of radians.
+       entity.yaw = rot.yaw * 180 / Math.PI;
+       entity.pitch = rot.pitch * 180 / Math.PI;
+
+       const tol = 0.01;
+       entity.bot = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
      }
      if (entity.itemBox) entity.itemBox.keep.bool = true;
    });
