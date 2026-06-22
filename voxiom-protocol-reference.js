@@ -104,7 +104,7 @@ const HEARTBEAT = Buffer.from([0x06]);
 //   Offset  Size  Type       Field
 //   ──────  ────  ─────────  ──────────────────────────────────────────────
 //   0-4     5     uint40 BE  Sequence number (incrementing counter)
-//   5-8     4     float32 BE Yaw (horizontal aim: camera direction, radians)
+//   5-8     4     float32 BE Yaw (horizontal: 0=-Z, π/2=+X, π=+Z, 3π/2=-X)
 //   9-12    4     float32 BE Pitch (vertical aim: -π/2=down, 0=horizon, +π/2=up)
 //   13-16   4     float32 BE Game accumulator (~24 rad/sec, NOT look direction)
 //   17      1     uint8      Move X axis
@@ -187,6 +187,7 @@ function buildTick(state, opts = {}) {
 
     // Yaw: float32 big-endian at bytes 5-8
     // Camera horizontal direction in radians
+    // Convention: 0 = facing -Z, π/2 = facing +X, π = facing +Z, 3π/2 = facing -X
     // Derived from quaternion: atan2(2(wy+xz), 1-2(xx+yy))
     buf.writeFloatBE(state.yaw, 5);
 
@@ -324,16 +325,16 @@ function buildPickup(itemId) {
 //   0x0B    SYSTEM_MSG     variable     System text (UTF-32 with metadata)
 //   0x0D    MATCH_TIMER    52B          Match countdown + player names
 //   0x11    PICKUP_ACK     5B           Pickup request acknowledged
-//   0x12    GAME_EVENT     variable     Player join (sub=0) / kill credit (sub=1)
+//   0x12    GAME_EVENT     7-49B        Player join (with name+stats) / player leave
 //   0x14    SPAWN_INFO     variable     Spawn text message (UTF-32 with metadata)
-//   0x1A    WORLD_STATE    9-500B       World/voxel updates
+//   0x1A    WORLD_STATE    9-6000B+     World/voxel updates
 //   0x1B    SMALL_UPD      7B           Small state tick
-//   0x1C    CHAT_RECV      variable     Chat message from another player
-//   0x1E    INIT_DATA      ~194B        Post-action state (e.g. after chat/craft)
+//   0x1C    WORLD_DATA     2274-4566B   Binary world/chunk data (NOT chat)
+//   0x1E    MSG_RELAY      variable     Chat, joins, system messages (rich-text UTF-32)
 //   0x20    INV_UPDATE     6B           Item entered inventory
 //   0x21    ITEM_DESPAWN   5B           Ground item removed
-//   0x22    KILL_EVENT     ~30B         Kill notification (killer + victim names)
-//   0x23    ENTITY_NOTIF   8-34B        Entity/item state notifications
+//   0x22    KILL_EVENT     30-35B       Kill notification (killer + victim + weapon ID)
+//   0x23    ENTITY_NOTIF   8-39B        Entity state / kill notifications with victim name
 //   0x24    LOOT_DROP      17B          Item spawned on ground
 //   0x25    ENTITY_STATE   6B           Entity kill-state (hit/knocked/dead)
 
@@ -507,24 +508,32 @@ function parseInvUpdate(buf) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.7  KILL_EVENT (0x22, ~30 bytes)
+// 3.7  KILL_EVENT (0x22, 30-35 bytes)
 // ──────────────────────────────────────────────────────────────────────────────
 //
-//   Offset  Size  Field
-//   0       1     0x22 (opcode)
-//   1       1     Killer name length (N1)
-//   2..     N1    Killer name (ASCII)
-//   2+N1    1     0x00 separator
-//   3+N1    1     Victim name length (N2)
-//   4+N1    N2    Victim name (ASCII)
-//   ...           Trailing data (weapon ID, etc.)
+//   Offset       Size  Field
+//   0            1     0x22 (opcode)
+//   1            1     Killer name length (N1)
+//   2            N1    Killer name (ASCII)
+//   2+N1         1     0x00 separator
+//   3+N1         1     Victim name length (N2)
+//   4+N1         N2    Victim name (ASCII)
+//   4+N1+N2      1     0x00 separator
+//   5+N1+N2      1     0x00 padding
+//   6+N1+N2      1     Weapon ID (e.g. 0x0d, 0x13)
+//   7+N1+N2      1     0x00 terminator
+//
+//   Confirmed example: Soldier#002 killed ExamplePlayer001 with weapon 0x13
+//   22 0b "Soldier#002" 00 10 "ExamplePlayer001" 00 00 13 00
 
 function parseKillEvent(buf) {
     const killerLen = buf[1];
     const killer = buf.slice(2, 2 + killerLen).toString('ascii');
     const victimLen = buf[2 + killerLen + 1];
     const victim = buf.slice(2 + killerLen + 2, 2 + killerLen + 2 + victimLen).toString('ascii');
-    return { killer, victim };
+    const weaponOffset = 2 + killerLen + 2 + victimLen + 2;
+    const weaponId = weaponOffset < buf.length ? buf[weaponOffset] : -1;
+    return { killer, victim, weaponId };
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -580,11 +589,161 @@ function parseLootDrop(buf) {
 //   Server notifies that a ground item has been removed (picked up or expired).
 
 // ──────────────────────────────────────────────────────────────────────────────
-// 3.11  CHAT_RECV (0x1C, variable)
+// 3.11  0x1C — BINARY WORLD DATA (NOT chat)
 // ──────────────────────────────────────────────────────────────────────────────
 //
-// Relayed chat message from another player. Structure similar to SYSTEM_MSG
-// but with different header fields.
+// Previously mislabeled as CHAT_RECV. Contains binary world/chunk data with
+// repeating 0xFFFFFFxx patterns. Sizes observed: 2274B, 4566B. No readable
+// text in any encoding. The 0x1C opcode is NOT used for chat relay.
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.12  GAME_EVENT (0x12) — Player Join / Leave
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// Notifies when a player joins or leaves the game. Join packets include the
+// player's name and current stats; leave packets are minimal.
+//
+// JOIN FORMAT (42-49 bytes):
+//
+//   Offset       Size  Field
+//   0            1     0x12 (opcode)
+//   1-2          2     0x00 0x00 padding
+//   3-4          2     Entity ID (uint16 BE)
+//   5            1     0x00 padding
+//   6            1     0x06 (sub-type: join with stats)
+//   7            1     0x00 padding
+//   8            1     Name length (N)
+//   9            N     Player name (ASCII)
+//   9+N          —     Tagged stat fields:
+//                        01 [team:u8]
+//                        02 [kills:u32 BE]
+//                        03 [deaths:u32 BE]
+//                        04 [assists:u32 BE]
+//                        05 [score:u32 BE]
+//
+//   Confirmed: "ExamplePlayer001" (eid=2), "Soldier#003" (eid=3), etc.
+//   Stats example: kills=1, deaths=3, assists=0, score=20
+//
+// LEAVE FORMAT (7 bytes):
+//
+//   0            1     0x12 (opcode)
+//   1-3          3     0x00 0x00 0x00 padding
+//   4            1     Entity ID
+//   5            1     Sub-type (0x01=disconnect/death, 0x02=left game)
+//   6            1     0x00 terminator
+
+function parseGameEvent(buf) {
+    if (buf.length >= 20) {
+        // Join
+        const eid = (buf[3] << 8) | buf[4];
+        const nameLen = buf[8];
+        const name = buf.slice(9, 9 + nameLen).toString('ascii');
+        const stats = { team: 0, kills: 0, deaths: 0, assists: 0, score: 0 };
+        let i = 9 + nameLen;
+        while (i < buf.length - 1) {
+            const tag = buf[i];
+            if (tag === 1) { stats.team = buf[i + 1]; i += 2; }
+            else if (tag >= 2 && tag <= 5 && i + 5 <= buf.length) {
+                const val = buf.readUInt32BE(i + 1);
+                if (tag === 2) stats.kills = val;
+                if (tag === 3) stats.deaths = val;
+                if (tag === 4) stats.assists = val;
+                if (tag === 5) stats.score = val;
+                i += 5;
+            } else { i++; }
+        }
+        return { type: 'join', eid, name, stats };
+    } else {
+        // Leave
+        return { type: 'leave', eid: buf[4], subType: buf[5] };
+    }
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 3.13  MESSAGE RELAY (0x1E) — Chat, Joins, System Messages
+// ──────────────────────────────────────────────────────────────────────────────
+//
+// The universal text message relay. Carries chat messages, join/leave
+// notifications, and system messages in a single rich-text UTF-32 format.
+// Previously labeled "INIT_DATA" — actually the game's primary text channel.
+//
+// FORMAT:
+//   0            1     0x1E (opcode)
+//   1            1     Character count (N)
+//   2            N×4   UTF-32 BE characters (mix of printable text + control tags)
+//
+//   Total size = 2 + N × 4
+//
+// The content uses inline control codes (values < 0x20 or > 0xFF) as tags
+// for formatting, color, and section delimiters:
+//
+//   Tag 0x2201     Section delimiter (appears before each field)
+//   Tags 0xE7/0x7F Formatting/color codes
+//   Tag 0xFA/0xCB  Channel name styling
+//   Tag 0x100      Text/spacing marker
+//
+// MESSAGE TYPES (identified by content pattern):
+//
+//   CHAT:   ...channel..."[sender]"...": [message]"
+//     Channel "Team"  = team-only chat (from teammates)
+//     Channel "Match" = /all chat (visible to everyone)
+//     Example: [Team] ExamplePlayer002: "example team message"
+//     Example: [Match] ExamplePlayer001: "example match message"
+//
+//   JOIN:   ..."%[name] joined"..."\[team_name]"
+//     Example: "ExamplePlayer003 joined Team Sapphire"
+//
+//   SYSTEM: ..."DD[message]"
+//     Example: "Please do not send duplicate messages!"
+//
+// CHAT VISIBILITY RULES:
+//   - Team chat: only sent to teammates on the same team
+//   - /all chat: sent to ALL players in the match
+//   - Own messages are NOT relayed back to the sender
+//   - In FFA (no teams), all chat goes to everyone
+//
+// To extract the chat message: find the last ": " in the decoded UTF-32
+// stream — everything after it is the message text. The sender name is
+// the longest printable-ASCII run before the "#<" marker.
+
+function parseMessageRelay(buf) {
+    const charCount = buf[1];
+    const parts = [];
+    let current = '';
+    for (let i = 0; i < charCount; i++) {
+        const off = 2 + i * 4;
+        if (off + 4 > buf.length) break;
+        const code = buf.readUInt32BE(off);
+        if (code >= 0x20 && code < 0x7F) {
+            current += String.fromCharCode(code);
+        } else {
+            if (current.length > 0) { parts.push(current); current = ''; }
+        }
+    }
+    if (current) parts.push(current);
+
+    // Identify message type
+    const lastPart = parts[parts.length - 1] || '';
+    if (lastPart.startsWith(': ')) {
+        // Chat message
+        const message = lastPart.slice(2);
+        let channel = '', sender = '';
+        for (const part of parts) {
+            if (/Team|Match/.test(part)) channel = part.replace(/[^A-Za-z]/g, '');
+            // Sender is a long name-like string (no special chars)
+            if (part.length >= 3 && /^[A-Za-z0-9_#. \[\]-]+$/.test(part) && !/#[<>\[\]]/.test(part) && !/^m\d/.test(part)) {
+                sender = part.replace(/^\\/, '');
+            }
+        }
+        return { type: 'chat', channel, sender, message };
+    } else if (parts.some(p => p.includes('joined'))) {
+        const joinPart = parts.find(p => p.includes('joined')) || '';
+        return { type: 'join', text: joinPart };
+    } else {
+        const text = parts.filter(p => p.length > 1).join(' ');
+        return { type: 'system', text };
+    }
+}
 
 // ╔════════════════════════════════════════════════════════════════════════════╗
 // ║  4. PLACEMENT MODE CYCLING                                                ║
@@ -638,7 +797,7 @@ const OPCODE_NAMES = {
     0x05: 'BLOCK_CHANGE',  0x07: 'HB_ACK',        0x08: 'HIT_EVENT',
     0x0A: 'WORLD_LOAD',    0x0B: 'SYSTEM_MSG',    0x0D: 'MATCH_TIMER',
     0x12: 'GAME_EVENT',    0x14: 'SPAWN_INFO',    0x1A: 'WORLD_STATE',
-    0x1B: 'SMALL_UPD',     0x1C: 'CHAT_RECV',     0x1E: 'INIT_DATA',
+    0x1B: 'SMALL_UPD',     0x1C: 'WORLD_DATA',    0x1E: 'MSG_RELAY',
     0x20: 'INV_UPDATE',    0x21: 'ITEM_DESPAWN',  0x22: 'KILL_EVENT',
     0x23: 'ENTITY_NOTIF',  0x24: 'LOOT_DROP',     0x25: 'ENTITY_STATE',
 };
@@ -661,6 +820,8 @@ function parseIncoming(buf) {
         case 0x08: data = parseHitEvent(buf); break;
         case 0x0B: data = parseSystemMsg(buf); break;
         case 0x0D: data = parseMatchTimer(buf); break;
+        case 0x12: data = parseGameEvent(buf); break;
+        case 0x1E: data = parseMessageRelay(buf); break;
         case 0x20: data = parseInvUpdate(buf); break;
         case 0x22: data = parseKillEvent(buf); break;
         case 0x24: data = parseLootDrop(buf); break;
@@ -942,6 +1103,7 @@ module.exports = {
     buildTick, buildChat, buildPickup, buildPlaceModeCycle,
     // Parsers
     parseIncoming, parseEntityPos, parseBlockChange, parseHitEvent, parseSystemMsg,
-    parseMatchTimer, parseInvUpdate, parseKillEvent, parseLootDrop,
+    parseMatchTimer, parseInvUpdate, parseKillEvent, parseGameEvent, parseMessageRelay,
+    parseLootDrop,
     parseEntityState,
 };
