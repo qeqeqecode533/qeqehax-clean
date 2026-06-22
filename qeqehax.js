@@ -1319,6 +1319,8 @@
    makeDraggable(panel);
  }
 
+ let colorsDirty = false;
+
  function updateMaterials() {
    colors.ennemy.set(qeqehaxConfig.enemyColor);
    colors.player.set(qeqehaxConfig.teamColor);
@@ -2947,7 +2949,6 @@ function quaternion2YawPitch(object, q) {
    elementsDirty = true;
  }, 500);
  let hackListDirty = true;
- let colorsDirty = false;
 
  const _GUN_CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
  const _GUN_TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
