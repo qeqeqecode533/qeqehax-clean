@@ -214,7 +214,8 @@
    botDetection: false,
    ignoreBots: false,
    botYaw: 0,
-   botPitch: 0
+   botPitch: 0,
+   botColor: '#ffff00'
  };
 
  window.globalItemDict = {
@@ -1110,6 +1111,11 @@
        label: 'GUI Color',
        key: 'guiColor'
      },
+     {
+       type: 'color',
+       label: 'Bot Color',
+       key: 'botColor'
+     },
    ],
  };
 
@@ -1141,6 +1147,7 @@
    ennemy: new THREE.Color(qeqehaxConfig.enemyColor),
    player: new THREE.Color(qeqehaxConfig.teamColor),
    friend: new THREE.Color(qeqehaxConfig.friendColor),
+   bot: new THREE.Color(qeqehaxConfig.botColor),
    self: new THREE.Color(0x00FFFF)
  };
  const outlineMats = {
@@ -1152,6 +1159,9 @@
    }),
    friend: new THREE.LineBasicMaterial({
      color: qeqehaxConfig.friendColor
+   }),
+   bot: new THREE.LineBasicMaterial({
+     color: qeqehaxConfig.botColor
    }),
    chunk: new THREE.LineBasicMaterial({
      color: colors.friend
@@ -1173,6 +1183,11 @@
      transparent: true,
      opacity: 0.35
    }),
+   bot: new THREE.MeshBasicMaterial({
+     color: qeqehaxConfig.botColor,
+     transparent: true,
+     opacity: 0.35
+   }),
  };
  const boxMeshMats = {
    ennemy: new THREE.MeshBasicMaterial({
@@ -1189,6 +1204,11 @@
      color: qeqehaxConfig.friendColor,
      transparent: true,
      opacity: meshMats.friend.opacity / 2
+   }),
+   bot: new THREE.MeshBasicMaterial({
+     color: qeqehaxConfig.botColor,
+     transparent: true,
+     opacity: meshMats.bot.opacity / 2
    }),
    self: new THREE.MeshBasicMaterial({
      color: colors.self,
@@ -1300,23 +1320,27 @@
  }
 
  function updateMaterials() {
-   // Update colors
    colors.ennemy.set(qeqehaxConfig.enemyColor);
    colors.player.set(qeqehaxConfig.teamColor);
    colors.friend.set(qeqehaxConfig.friendColor);
+   colors.bot.set(qeqehaxConfig.botColor);
 
-   // Update materials
    meshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
    meshMats.player.color.set(qeqehaxConfig.teamColor);
    meshMats.friend.color.set(qeqehaxConfig.friendColor);
+   meshMats.bot.color.set(qeqehaxConfig.botColor);
 
    outlineMats.ennemy.color.set(qeqehaxConfig.enemyColor);
    outlineMats.player.color.set(qeqehaxConfig.teamColor);
    outlineMats.friend.color.set(qeqehaxConfig.friendColor);
+   outlineMats.bot.color.set(qeqehaxConfig.botColor);
 
    boxMeshMats.ennemy.color.set(qeqehaxConfig.enemyColor);
    boxMeshMats.player.color.set(qeqehaxConfig.teamColor);
    boxMeshMats.friend.color.set(qeqehaxConfig.friendColor);
+   boxMeshMats.bot.color.set(qeqehaxConfig.botColor);
+
+   colorsDirty = true;
  }
 
  function updateGuiStyles() {
@@ -2786,7 +2810,7 @@ function quaternion2YawPitch(object, q) {
     const fy = 2 * (y * z - w * x);
     const fz = 1 - 2 * (x * x + y * y);
 
-    object.yaw = Math.atan2(fx, fz);
+    object.yaw = Math.atan2(fx, -fz);
     object.pitch = Math.asin(-fy);
 }
 
@@ -2796,7 +2820,7 @@ function quaternion2YawPitch(object, q) {
  function yawPitch2XYZ(cam) {
    const cosPitch = Math.cos(cam.pitch);
    _ypxDir.set(
-     -Math.sin(cam.yaw) * cosPitch,
+     Math.sin(cam.yaw) * cosPitch,
      Math.sin(cam.pitch),
      -Math.cos(cam.yaw) * cosPitch
    );
@@ -2804,8 +2828,8 @@ function quaternion2YawPitch(object, q) {
    yawPitchDummy.lookAt(_ypxDir);
    return {
      x: yawPitchDummy.rotation.x,
-     y: -yawPitchDummy.rotation.y,
-     z: -yawPitchDummy.rotation.z
+     y: yawPitchDummy.rotation.y,
+     z: yawPitchDummy.rotation.z
    };
  }
 
@@ -2923,6 +2947,7 @@ function quaternion2YawPitch(object, q) {
    elementsDirty = true;
  }, 500);
  let hackListDirty = true;
+ let colorsDirty = false;
 
  const _GUN_CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
  const _GUN_TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
@@ -3525,42 +3550,47 @@ function quaternion2YawPitch(object, q) {
        entity.logged = true;
        entity.ennemy = isEnnemy(entity);
        entity.friend = isFriend(entity);
+       entity._lastBot = entity.bot || false;
+       const mMat = entity.friend ? meshMats.friend : entity.bot ? meshMats.bot : entity.ennemy ? meshMats.ennemy : meshMats.player;
+       const oMat = entity.friend ? outlineMats.friend : entity.bot ? outlineMats.bot : entity.ennemy ? outlineMats.ennemy : outlineMats.player;
+       const bMat = entity.friend ? boxMeshMats.friend : entity.bot ? boxMeshMats.bot : entity.ennemy ? boxMeshMats.ennemy : boxMeshMats.player;
+       const col = entity.friend ? colors.friend : entity.bot ? colors.bot : entity.ennemy ? colors.ennemy : colors.player;
        const sprite = createSprite(entity.playerName, colors.friend);
        sprite.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(sprite);
        entity.myObject3D.sprite = sprite;
-       const playerMesh = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
+       const playerMesh = new THREE.Mesh(skinnedMesh.geometry, mMat);
        playerMesh.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(playerMesh);
        entity.myObject3D.playerMesh = playerMesh;
-       const playerMiniMap = new THREE.Mesh(skinnedMesh.geometry, entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player);
+       const playerMiniMap = new THREE.Mesh(skinnedMesh.geometry, mMat);
        playerMiniMap.visible = false;
        entity.myObject3D.add(playerMiniMap);
        entity.myObject3D.playerMiniMap = playerMiniMap;
-       const outline = new THREE.LineSegments(edgesGeometry, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
+       const outline = new THREE.LineSegments(edgesGeometry, oMat);
        outline.frustumCulled = false;
        outline.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(outline);
        entity.myObject3D.outline = outline;
-       const boxMesh = new THREE.Mesh(boxPlayerGeometry, entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player);
+       const boxMesh = new THREE.Mesh(boxPlayerGeometry, bMat);
        boxMesh.position.y = 0.625;
        boxMesh.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(boxMesh);
        entity.myObject3D.boxMesh = boxMesh;
-       const playerWireframe = new THREE.LineSegments(skinnedMesh.geometry, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
+       const playerWireframe = new THREE.LineSegments(skinnedMesh.geometry, oMat);
        playerWireframe.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(playerWireframe);
        entity.myObject3D.playerWireframe = playerWireframe;
-       const box2d = new THREE.LineSegments(box2dEdge, entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player);
+       const box2d = new THREE.LineSegments(box2dEdge, oMat);
        box2d.position.y = 0.625;
        box2d.layers.set(LAYER_MAIN_ONLY);
        entity.myObject3D.add(box2d);
        entity.myObject3D.box2d = box2d;
-       const triggerMesh = new THREE.Mesh(boxPlayerGeometry, entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player);
+       const triggerMesh = new THREE.Mesh(boxPlayerGeometry, bMat);
        triggerMesh.position.y = 0.625;
        entity.myObject3D.add(triggerMesh);
        entity.myObject3D.triggerMesh = triggerMesh;
-       const arrowColor = entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player;
+       const arrowColor = col;
        const dirArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.15, 0), qeqehaxConfig.dirArrowLength, arrowColor, 0.4, 0.3);
        dirArrow.line.material.depthTest = false;
        dirArrow.cone.material.depthTest = false;
@@ -3574,18 +3604,23 @@ function quaternion2YawPitch(object, q) {
        entity.myObject3D.dirArrow = dirArrow;
        const dir = new THREE.Vector3(0, 0, -1);
        const origin = new THREE.Vector3(0, 1, 0);
-       const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, entity.ennemy ? colors.ennemy : colors.player, 0.5, .4);
+       const arrowLookingAt = new THREE.ArrowHelper(dir, origin, 1, col, 0.5, .4);
        playerMiniMap.add(arrowLookingAt);
        setTransform(entity.myObject3D, entity, false);
        entity.myObject3D._isEntityObj = true;
        scene.add(entity.myObject3D);
      }
-     if (entity.isPlayer && entity.friend !== isFriend(entity)) {
-       entity.friend = isFriend(entity);
-       entity.ennemy = isEnnemy(entity);
-       const mMat = entity.ennemy ? meshMats.ennemy : entity.friend ? meshMats.friend : meshMats.player;
-       const oMat = entity.ennemy ? outlineMats.ennemy : entity.friend ? outlineMats.friend : outlineMats.player;
-       const bMat = entity.ennemy ? boxMeshMats.ennemy : entity.friend ? boxMeshMats.friend : boxMeshMats.player;
+     const friendChanged = entity.isPlayer && entity.friend !== isFriend(entity);
+     const botChanged = entity.isPlayer && entity._lastBot !== entity.bot;
+     if (friendChanged || botChanged) {
+       if (friendChanged) {
+         entity.friend = isFriend(entity);
+         entity.ennemy = isEnnemy(entity);
+       }
+       entity._lastBot = entity.bot;
+       const mMat = entity.friend ? meshMats.friend : entity.bot ? meshMats.bot : entity.ennemy ? meshMats.ennemy : meshMats.player;
+       const oMat = entity.friend ? outlineMats.friend : entity.bot ? outlineMats.bot : entity.ennemy ? outlineMats.ennemy : outlineMats.player;
+       const bMat = entity.friend ? boxMeshMats.friend : entity.bot ? boxMeshMats.bot : entity.ennemy ? boxMeshMats.ennemy : boxMeshMats.player;
        entity.myObject3D.playerMesh.material = mMat;
        entity.myObject3D.playerMiniMap.material = mMat;
        entity.myObject3D.outline.material = oMat;
@@ -3593,7 +3628,19 @@ function quaternion2YawPitch(object, q) {
        entity.myObject3D.box2d.material = oMat;
        entity.myObject3D.boxMesh.material = bMat;
        entity.myObject3D.triggerMesh.material = bMat;
-       entity.myObject3D.dirArrow.setColor(entity.ennemy ? colors.ennemy : entity.friend ? colors.friend : colors.player);
+       const swapCol = entity.friend ? colors.friend : entity.bot ? colors.bot : entity.ennemy ? colors.ennemy : colors.player;
+       entity.myObject3D.dirArrow.setColor(swapCol);
+       if (entity.myObject3D.nameSprite) {
+         entity.myObject3D.nameSprite.material.map.dispose();
+         entity.myObject3D.nameSprite.material.dispose();
+         entity.myObject3D.remove(entity.myObject3D.nameSprite);
+         entity.myObject3D.nameSprite = null;
+         entity.myObject3D.lastNameString = null;
+       }
+     }
+     if (entity.isPlayer && colorsDirty) {
+       const dirCol = entity.friend ? colors.friend : entity.bot ? colors.bot : entity.ennemy ? colors.ennemy : colors.player;
+       entity.myObject3D.dirArrow.setColor(dirCol);
        if (entity.myObject3D.nameSprite) {
          entity.myObject3D.nameSprite.material.map.dispose();
          entity.myObject3D.nameSprite.material.dispose();
@@ -3670,7 +3717,8 @@ function quaternion2YawPitch(object, q) {
              entity.myObject3D.nameSprite.material.dispose();
              entity.myObject3D.remove(entity.myObject3D.nameSprite);
            }
-           const wSprite = makeTextSprite(fullTextString, entity.ennemy ? "#ff3333" : entity.friend ? "#3333ff" : "#33ff33");
+           const spriteColor = entity.friend ? qeqehaxConfig.friendColor : entity.bot ? qeqehaxConfig.botColor : entity.ennemy ? qeqehaxConfig.enemyColor : qeqehaxConfig.teamColor;
+           const wSprite = makeTextSprite(fullTextString, spriteColor);
            wSprite.layers.set(LAYER_MAIN_ONLY);
            entity.myObject3D.add(wSprite);
            entity.myObject3D.nameSprite = wSprite;
@@ -3802,18 +3850,18 @@ function quaternion2YawPitch(object, q) {
        }
 
        entity.myObject3D.visible = true;
-       entity.myObject3D.playerMesh.visible = qeqehaxConfig.showPlayer === 2 || (qeqehaxConfig.showPlayer === 1 && (entity.ennemy || entity.friend));
-       entity.myObject3D.boxMesh.visible = qeqehaxConfig.showBox === 2 || (qeqehaxConfig.showBox === 1 && (entity.ennemy || entity.friend));
-       entity.myObject3D.outline.visible = qeqehaxConfig.showOutline === 2 || (qeqehaxConfig.showOutline === 1 && (entity.ennemy || entity.friend));
-       entity.myObject3D.playerWireframe.visible = qeqehaxConfig.showWireframe === 2 || (qeqehaxConfig.showWireframe === 1 && (entity.ennemy || entity.friend));
-       entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend));
+       entity.myObject3D.playerMesh.visible = qeqehaxConfig.showPlayer === 2 || (qeqehaxConfig.showPlayer === 1 && (entity.ennemy || entity.friend) && !entity.bot);
+       entity.myObject3D.boxMesh.visible = qeqehaxConfig.showBox === 2 || (qeqehaxConfig.showBox === 1 && (entity.ennemy || entity.friend) && !entity.bot);
+       entity.myObject3D.outline.visible = qeqehaxConfig.showOutline === 2 || (qeqehaxConfig.showOutline === 1 && (entity.ennemy || entity.friend) && !entity.bot);
+       entity.myObject3D.playerWireframe.visible = qeqehaxConfig.showWireframe === 2 || (qeqehaxConfig.showWireframe === 1 && (entity.ennemy || entity.friend) && !entity.bot);
+       entity.myObject3D.box2d.visible = qeqehaxConfig.show2dBox === 2 || (qeqehaxConfig.show2dBox === 1 && (entity.ennemy || entity.friend) && !entity.bot);
        entity.myObject3D.sprite.visible = qeqehaxConfig.showNameTags && !entity.ennemy && !qeqehaxConfig.heldItemEsp;
        entity.myObject3D.triggerMesh.visible = debug;
 
        setTransform(entity.myObject3D, entity, false);
 
        if (entity.myObject3D.dirArrow) {
-         const showArrow = (qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy)) && !entity._isSpectated;
+         const showArrow = (qeqehaxConfig.showDirArrow === 2 || (qeqehaxConfig.showDirArrow === 1 && entity.ennemy && !entity.bot)) && !entity._isSpectated;
          entity.myObject3D.dirArrow.visible = showArrow;
          if (showArrow) {
            skinnedMesh.skeleton.bones[5].getWorldDirection(_tmpVec3B);
@@ -3828,6 +3876,7 @@ function quaternion2YawPitch(object, q) {
          const pDist = Math.round(camera.position.distanceTo(entity.myObject3D.position));
          let playerColor = entity.ennemy ? "#ff4444" : "#44ff44";
          if (entity.friend) playerColor = "#4444ff";
+         if (entity.bot) playerColor = qeqehaxConfig.botColor;
          let playerArrow = "•";
          try {
            const dirX = entity.myObject3D.position.x - camera.position.x;
@@ -3871,11 +3920,13 @@ function quaternion2YawPitch(object, q) {
        if (pos.y > _tmpVec3B.y + maxHeight) {
          pos.y = _tmpVec3B.y + maxHeight;
        }
-       if (qeqehaxConfig.showLine === 2 || (qeqehaxConfig.showLine === 1 && (entity.ennemy || entity.friend))) {
+       if (qeqehaxConfig.showLine === 2 || (qeqehaxConfig.showLine === 1 && (entity.ennemy || entity.friend) && !entity.bot)) {
          if (qeqehaxConfig.rainbow) {
            color.setHSL(time % 2000 / 2000, 1, 0.5);
          } else if (entity.friend) {
            color.set(colors.friend);
+         } else if (entity.bot) {
+           color.set(colors.bot);
          } else if (qeqehaxConfig.distanceTracers) {
            color.lerpColors(colors.ennemy, colors.player, pos.distanceTo(selfPos) / qeqehaxConfig.ennemyDistance);
          } else if (entity.ennemy) {
@@ -3905,7 +3956,7 @@ function quaternion2YawPitch(object, q) {
          }
        }
        const currentPriority = entity.weaponPriority || 1;
-       if ((shouldAimbot || qeqehaxConfig.showRaycastPoints) && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
+       if ((shouldAimbot || qeqehaxConfig.showRaycastPoints) && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.friend && !(entity.bot && (!qeqehaxConfig.allEnnemies || qeqehaxConfig.ignoreBots)) && (!isInSpawn(pos) || !qeqehaxConfig.spawnIgnore)) {
          const distance = pos.distanceTo(selfPos);
          let target = pos.clone();
          myDummy.position.copy(clientCamera.position);
@@ -4212,6 +4263,7 @@ function quaternion2YawPitch(object, q) {
        }
      }
    });
+   colorsDirty = false;
    indexToCheck++;
    indexToCheck %= aliveEnemyCount;
    if (qeqehaxConfig.spinbot && !keyDown('w') && !keyDown('a') && !keyDown('s') && !keyDown('d') && !shootKey && !keyDown('c') && !keyDown(' ')) {
@@ -4339,7 +4391,7 @@ function quaternion2YawPitch(object, q) {
      let hasHit = false;
      for (const entity of entities) {
        if (!entity.myObject3D.visible) continue;
-       if (entity.isPlayer && (entity.ennemy || qeqehaxConfig.allEnnemies)) {
+       if (entity.isPlayer && (entity.ennemy || qeqehaxConfig.allEnnemies) && !(entity.bot && (!qeqehaxConfig.allEnnemies || qeqehaxConfig.ignoreBots))) {
          const triggerMesh = entity.myObject3D.triggerMesh;
          const basePos = key2pos(entity.position);
          const halfHeight = triggerMesh.scale.y / 2;
