@@ -204,14 +204,15 @@
    heldItemEsp: false,
    showDirArrow: 0,
    dirArrowLength: 1.2,
-   showItemNames: true,
+   showItemNames: false,
    showRadar: true,
    showRaycastPoints: false,
    markPosition: false,
    targetOrder: 0,
-   smartTargeting: true,
+   smartTargeting: false,
    autoReload: false,
-   ignoreBots: true,
+   botDetection: false,
+   ignoreBots: false,
    botYaw: 0,
    botPitch: 0
  };
@@ -986,6 +987,11 @@
        min: -90,
        max: 90,
        step: 0.1
+     },
+     {
+       type: 'checkbox',
+       label: 'Detect Bots',
+       key: 'botDetection'
      },
      {
        type: 'checkbox',
@@ -3463,7 +3469,7 @@ function quaternion2YawPitch(object, q) {
        entity.pitch = rot.pitch * 180 / Math.PI;
 
        const tol = 0.01;
-       entity.bot = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
+       entity.bot = qeqehaxConfig.botDetection && Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
      }
      if (entity.itemBox) entity.itemBox.keep.bool = true;
    });
