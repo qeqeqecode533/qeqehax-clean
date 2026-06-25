@@ -211,7 +211,7 @@
    targetOrder: 0,
    smartTargeting: false,
    autoReload: false,
-   botDetection: false,
+   botDetection: 0,
    ignoreBots: false,
    botYaw: 0,
    botPitch: 0,
@@ -990,9 +990,15 @@
        step: 0.1
      },
      {
-       type: 'checkbox',
+       type: 'select',
        label: 'Detect Bots',
-       key: 'botDetection'
+       key: 'botDetection',
+       options: {
+         Off: 0,
+         Rotation: 1,
+         Tower: 2,
+         Both: 3
+       }
      },
      {
        type: 'checkbox',
@@ -3493,10 +3499,6 @@ function quaternion2YawPitch(object, q) {
        // intentionally stored as degrees instead of radians.
        entity.yaw = rot.yaw * 180 / Math.PI;
        entity.pitch = rot.pitch * 180 / Math.PI;
-
-       const tol = 0.01;
-       entity.bot = qeqehaxConfig.botDetection && Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
-       // console.log(entity.yaw.toFixed(3) + ", " + entity.pitch.toFixed(3));
      }
      if (entity.itemBox) entity.itemBox.keep.bool = true;
    });
@@ -3704,6 +3706,16 @@ function quaternion2YawPitch(object, q) {
          entity.weaponPriority = rawPriority;
        }
        const weaponName = resolveWeaponName(totalHeldSize);
+
+       const botMode = qeqehaxConfig.botDetection;
+       if (botMode > 0) {
+         const rotTol = 0.01;
+         const rotMatch = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < rotTol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < rotTol;
+         const towerMatch = Math.abs(entity.pitch - (-90)) < 1 && weaponName === "BLOCK";
+         entity.bot = (botMode === 1 && rotMatch) || (botMode === 2 && towerMatch) || (botMode === 3 && (rotMatch || towerMatch));
+       } else {
+         entity.bot = false;
+       }
 
        if (qeqehaxConfig.heldItemEsp) {
          let fullTextString = "";
