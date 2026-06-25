@@ -3496,6 +3496,7 @@ function quaternion2YawPitch(object, q) {
 
        const tol = 0.01;
        entity.bot = qeqehaxConfig.botDetection && Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
+       // console.log(entity.yaw.toFixed(3) + ", " + entity.pitch.toFixed(3));
      }
      if (entity.itemBox) entity.itemBox.keep.bool = true;
    });
