@@ -3709,9 +3709,12 @@ function quaternion2YawPitch(object, q) {
 
        const botMode = qeqehaxConfig.botDetection;
        if (botMode > 0) {
-         const rotTol = 0.01;
-         const rotMatch = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < rotTol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < rotTol;
-         const towerMatch = Math.abs(entity.pitch - (-90)) < 1 && weaponName === "BLOCK";
+         const tol = 0.001;
+         const rotMatch = Math.abs(entity.yaw - qeqehaxConfig.botYaw) < tol && Math.abs(entity.pitch - qeqehaxConfig.botPitch) < tol;
+
+         const pk = Object.keys(entity.position); // position keys
+         const unmoved = (p) => Math.abs(Math.abs(p) - Math.floor(Math.abs(p)) - 0.25) < tol || Math.abs(Math.abs(p) - Math.floor(Math.abs(p)) - 0.75) < tol;
+         const towerMatch = Math.abs(entity.pitch - (-90)) < tol && (weaponName === "BLOCK" || weaponName === "UNARMED") && unmoved(entity.position[pk[0]]) && unmoved(entity.position[pk[2]]);
          entity.bot = (botMode === 1 && rotMatch) || (botMode === 2 && towerMatch) || (botMode === 3 && (rotMatch || towerMatch));
        } else {
          entity.bot = false;
@@ -3757,12 +3760,12 @@ function quaternion2YawPitch(object, q) {
        // 	i++;
        // }
 
-       if (first && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.isFriend) {
+       if (first && (entity.ennemy || qeqehaxConfig.allEnnemies) && !entity.isFriend && !entity.bot) {
          first = false;
          if (aimKey) {
            key2pos(entity.position, _tmpVec3B);
            let speed = _tmpVec3B.y - entity.lastPositions[0].y;
-           if (speed >= 0.1 && (qeqehaxConfig.autoHvH === 1 || qeqehaxConfig.autoHvH === 3)) {
+           if (speed >= 0.08 * 60 / fpsCounter.fps && (qeqehaxConfig.autoHvH === 1 || qeqehaxConfig.autoHvH === 3)) {
              // Simulate spacebar press
              document.dispatchEvent(new KeyboardEvent('keydown', {
                bubbles: true,
