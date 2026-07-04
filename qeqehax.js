@@ -1972,7 +1972,10 @@ input[type="range"]:hover::-moz-range-thumb {
 
  // Freecam WASD key interception (capture phase, blocks game input)
  window.addEventListener('keydown', (e) => {
-   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) return;
+   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) {
+     if (guiContainer.contains(document.activeElement)) e.stopImmediatePropagation();
+     return;
+   }
    if (qeqehaxConfig.freecam) {
      if (e.code === 'KeyW') {
        fcKeys.w = true;
@@ -2001,16 +2004,19 @@ input[type="range"]:hover::-moz-range-thumb {
    }
  }, true);
  window.addEventListener('keyup', (e) => {
-   if (qeqehaxConfig.freecam) {
-     if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) {
+   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.isContentEditable)) {
+     if (guiContainer.contains(document.activeElement)) e.stopImmediatePropagation();
+     if (qeqehaxConfig.freecam) {
        if (e.code === 'KeyW') fcKeys.w = false;
        if (e.code === 'KeyA') fcKeys.a = false;
        if (e.code === 'KeyS') fcKeys.s = false;
        if (e.code === 'KeyD') fcKeys.d = false;
        if (e.code === 'Space') fcKeys.space = false;
        if (e.code === 'ShiftLeft') fcKeys.shift = false;
-       return;
      }
+     return;
+   }
+   if (qeqehaxConfig.freecam) {
      if (fcPassthrough.has(e.code)) {
        fcPassthrough.delete(e.code);
        if (e.code === 'KeyW') fcKeys.w = false;
@@ -2067,7 +2073,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let matrixWorldKey = null;
  let matrixElKey = null;
  let viewModel = null;
- let viewModelChildProxied = false;
+ let viewModelProxiedChild = null;
  let realMatrixElements = null;
 
  // Three.js setup
@@ -3040,19 +3046,20 @@ function quaternion2YawPitch(object, q) {
 
    if (viewModel[childrenKey][4]) {
      const vmChild = viewModel[childrenKey][4];
-     if (!viewModelChildProxied && matrixWorldKey && matrixElKey && vmChild[matrixWorldKey]) {
-       const vmRealElements = vmChild[matrixWorldKey][matrixElKey];
-       vmChild[matrixWorldKey][matrixElKey] = new Proxy(vmRealElements, {
-         get: function(target, prop) {
-           if ((qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) && typeof prop !== 'symbol' && !isNaN(prop)) {
-             return 0;
+     if (matrixWorldKey && matrixElKey && vmChild[matrixWorldKey]) {
+       if (viewModelProxiedChild !== vmChild) {
+         const vmRealElements = vmChild[matrixWorldKey][matrixElKey];
+         vmChild[matrixWorldKey][matrixElKey] = new Proxy(vmRealElements, {
+           get: function(target, prop) {
+             if ((qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) && typeof prop !== 'symbol' && !isNaN(prop)) {
+               return 0;
+             }
+             return target[prop];
            }
-           return target[prop];
-         }
-       });
-       viewModelChildProxied = true;
-     }
-     if (!viewModelChildProxied) {
+         });
+         viewModelProxiedChild = vmChild;
+       }
+     } else {
        if (qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) {
          vmChild.scale.set(0, 0, 0);
        } else {
