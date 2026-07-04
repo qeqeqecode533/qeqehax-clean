@@ -3714,7 +3714,7 @@ function quaternion2YawPitch(object, q) {
 
          const pk = Object.keys(entity.position); // position keys
          const unmoved = (p) => Math.abs(Math.abs(p) - Math.floor(Math.abs(p)) - 0.25) < tol || Math.abs(Math.abs(p) - Math.floor(Math.abs(p)) - 0.75) < tol;
-         const towerMatch = Math.abs(entity.pitch - (-90)) < tol && (weaponName === "BLOCK" || weaponName === "UNARMED") && unmoved(entity.position[pk[0]]) && unmoved(entity.position[pk[2]]);
+         const towerMatch = Math.abs(entity.pitch - (-90)) < tol && (weaponName === "BLOCK" || weaponName === "UNARMED" || weaponName === "SHOVEL") && unmoved(entity.position[pk[0]]) && unmoved(entity.position[pk[2]]);
          entity.bot = (botMode === 1 && rotMatch) || (botMode === 2 && towerMatch) || (botMode === 3 && (rotMatch || towerMatch));
        } else {
          entity.bot = false;
