@@ -2073,7 +2073,7 @@ input[type="range"]:hover::-moz-range-thumb {
  let matrixWorldKey = null;
  let matrixElKey = null;
  let viewModel = null;
- let viewModelProxiedChild = null;
+ let viewModelProxy = null;
  let realMatrixElements = null;
 
  // Three.js setup
@@ -3047,9 +3047,9 @@ function quaternion2YawPitch(object, q) {
    if (viewModel[childrenKey][4]) {
      const vmChild = viewModel[childrenKey][4];
      if (matrixWorldKey && matrixElKey && vmChild[matrixWorldKey]) {
-       if (viewModelProxiedChild !== vmChild) {
+       if (vmChild[matrixWorldKey][matrixElKey] !== viewModelProxy) {
          const vmRealElements = vmChild[matrixWorldKey][matrixElKey];
-         vmChild[matrixWorldKey][matrixElKey] = new Proxy(vmRealElements, {
+         const proxy = new Proxy(vmRealElements, {
            get: function(target, prop) {
              if ((qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) && typeof prop !== 'symbol' && !isNaN(prop)) {
                return 0;
@@ -3057,7 +3057,8 @@ function quaternion2YawPitch(object, q) {
              return target[prop];
            }
          });
-         viewModelProxiedChild = vmChild;
+         vmChild[matrixWorldKey][matrixElKey] = proxy;
+         viewModelProxy = proxy;
        }
      } else {
        if (qeqehaxConfig.freecam === 2 || qeqehaxConfig.hideViewModel) {
