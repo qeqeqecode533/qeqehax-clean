@@ -2962,20 +2962,6 @@ function quaternion2YawPitch(object, q) {
  }, 500);
  let hackListDirty = true;
 
- const _GUN_CAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdC3AUx5nunpl9aSUhCYlXMOBgbIyxeBgwb1aYh03AMY5JYp";
- const _GUN_TAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AeydC3BV9Z3Hz82ThKBIeAbYlacYaZEEBQxKAghqUVs6DHastr";
- const _GUN_SAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4Aex9CZQcR5nm/0dm1tWnZCGDD4FtWZZ1uKWWhG65JcvyheUn4M";
- const _GUN_EAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexcW3Ab13n+D+4ACZLiTSRFSrJMSzQlRZeoseLI9sJVWmfG7U";
- const _GUN_LSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgdVb0/Z+Zu2ZPbNGvJ0iVNs5XQNlAKJaECWlBQqxTaT9";
- const _GUN_HSR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAQAElEQVR4AexdCXgcxZWu6um5dY0k27Is25IlW7bxIcsyBmxAYAIOOMbG/p";
- const gunModeMap = new Map([
-   [_GUN_CAR, 1],
-   [_GUN_TAR, 2],
-   [_GUN_SAR, 5],
-   [_GUN_EAR, 4],
-   [_GUN_LSR, 3],
-   [_GUN_HSR, 3]
- ]);
 
  const blockColors = {
    goldenChest: new THREE.Color(0xFF7F00),
@@ -3013,26 +2999,12 @@ function quaternion2YawPitch(object, q) {
    _z: 0
  };
 
- const hotbar = [{
-     src: "a",
-     dHash: null
-   },
-   {
-     src: "b",
-     dHash: null
-   },
-   {
-     src: "c",
-     dHash: null
-   },
-   {
-     src: "d",
-     dHash: null
-   },
-   {
-     src: "e",
-     dHash: null
-   },
+ const hotbar = [
+   { src: null, dHash: null },
+   { src: null, dHash: null },
+   { src: null, dHash: null },
+   { src: null, dHash: null },
+   { src: null, dHash: null },
  ];
  const hashCanvas = document.createElement("canvas");
  hashCanvas.width = 9;
@@ -3090,6 +3062,32 @@ function quaternion2YawPitch(object, q) {
    "Strike Pistol": 9820461884561465698n,
    "Magnum Pistol": 5925639033755160128n,
  };
+ const gunModes = {
+   "Combat Assault Rifle": 1,
+   "Tactical Assault Rifle": 2,
+   "Surge Assault Rifle": 5,
+   "Elite Assault Rifle": 4,
+   "Burst Shotgun": 0,
+   "Light Submachine Gun": 1,
+   "Compact Submachine Gun": 1,
+   "Light Sniper Rifle": 3,
+   "Heavy Sniper Rifle": 3,
+   "Strike Pistol": 0,
+   "Magnum Pistol": 0,
+ };
+ function matchGun(hash) {
+   let bestName = null;
+   let bestDist = Infinity;
+   for (const [name, refHash] of Object.entries(gunTable)) {
+     const dist = hammingDistance(hash, refHash);
+     if (dist < bestDist) {
+       bestDist = dist;
+       bestName = name;
+     }
+   }
+   if (bestDist <= 10) return gunModes[bestName] || 0;
+   return 0;
+ }
 
  function animate(time) {
    if (_rotation._x != worldCamera.rotation._x || _rotation._y != worldCamera.rotation._y || _rotation._z != worldCamera.rotation._z) {
@@ -3180,15 +3178,14 @@ function quaternion2YawPitch(object, q) {
      if (n != -1) {
        const img = elements.hotbar[n].querySelector("img");
        if (img && qeqehaxConfig.autoGunMode) {
-         console.log(dHash(img));
          const src = img.getAttribute("src");
-         const color = img.getAttribute("style");
-         if (hotbar[n].src !== src.slice(0, 128)) {
-           hotbar[n].src = src.slice(0, 128);
+         if (hotbar[n].src !== src) {
+           hotbar[n].src = src;
            hotbar[n].dHash = dHash(img);
          }
-         if (qeqehaxConfig.gunDelay !== gunModeMap.get(src)) {
-           qeqehaxConfig.gunDelay = gunModeMap.get(src) || 0;
+         const mode = hotbar[n].dHash !== null ? matchGun(hotbar[n].dHash) : 0;
+         if (qeqehaxConfig.gunDelay !== mode) {
+           qeqehaxConfig.gunDelay = mode;
            saveConfig();
            updateGUI();
          }
