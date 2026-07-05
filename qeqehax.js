@@ -3050,17 +3050,17 @@ function quaternion2YawPitch(object, q) {
    return count;
  }
  const gunTable = {
-   "Combat Assault Rifle": 7523573881950653281n,
-   "Tactical Assault Rifle": 5363006839146370378n,
-   "Surge Assault Rifle": 12254761081905449385n,
-   "Elite Assault Rifle": 6138838692495953290n,
-   "Burst Shotgun": 6082737041408478098n,
-   "Light Submachine Gun": 5889733684382894484n,
-   "Compact Submachine Gun": 10105015594539254668n,
-   "Light Sniper Rifle": 1170991554324810601n,
-   "Heavy Sniper Rifle": 5922825721814862701n,
-   "Strike Pistol": 9820461884561465698n,
-   "Magnum Pistol": 5925639033755160128n,
+   "Combat Assault Rifle": [7523573881950653281n],
+   "Tactical Assault Rifle": [5363006839146370378n],
+   "Surge Assault Rifle": [12254761081905449385n, 5265315266451049217n],
+   "Elite Assault Rifle": [6138838692495953290n],
+   "Burst Shotgun": [6082737041408478098n],
+   "Light Submachine Gun": [5889733684382894484n],
+   "Compact Submachine Gun": [10105015594539254668n],
+   "Light Sniper Rifle": [1170991554324810601n],
+   "Heavy Sniper Rifle": [5922825721814862701n],
+   "Strike Pistol": [9820461884561465698n],
+   "Magnum Pistol": [5925639033755160128n],
  };
  const gunModes = {
    "Combat Assault Rifle": 1,
@@ -3068,8 +3068,8 @@ function quaternion2YawPitch(object, q) {
    "Surge Assault Rifle": 5,
    "Elite Assault Rifle": 4,
    "Burst Shotgun": 0,
-   "Light Submachine Gun": 1,
-   "Compact Submachine Gun": 1,
+   "Light Submachine Gun": 0,
+   "Compact Submachine Gun": 0,
    "Light Sniper Rifle": 3,
    "Heavy Sniper Rifle": 3,
    "Strike Pistol": 0,
@@ -3184,6 +3184,7 @@ function quaternion2YawPitch(object, q) {
            hotbar[n].dHash = dHash(img);
          }
          const mode = hotbar[n].dHash !== null ? matchGun(hotbar[n].dHash) : 0;
+         console.log(hotbar[n].dHash);
          if (qeqehaxConfig.gunDelay !== mode) {
            qeqehaxConfig.gunDelay = mode;
            saveConfig();
