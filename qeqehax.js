@@ -3013,6 +3013,84 @@ function quaternion2YawPitch(object, q) {
    _z: 0
  };
 
+ const hotbar = [{
+     src: "a",
+     dHash: null
+   },
+   {
+     src: "b",
+     dHash: null
+   },
+   {
+     src: "c",
+     dHash: null
+   },
+   {
+     src: "d",
+     dHash: null
+   },
+   {
+     src: "e",
+     dHash: null
+   },
+ ];
+ const hashCanvas = document.createElement("canvas");
+ hashCanvas.width = 9;
+ hashCanvas.height = 8;
+ const hashCtx = hashCanvas.getContext("2d");
+
+ function dHash(img) {
+   hashCtx.clearRect(0, 0, 9, 8);
+   hashCtx.drawImage(img, 0, 0, 9, 8);
+
+   const pixels = hashCtx.getImageData(0, 0, 9, 8).data;
+
+   let hash = 0n;
+   let bit = 63n;
+
+   for (let y = 0; y < 8; y++) {
+     for (let x = 0; x < 8; x++) {
+       const left = (y * 9 + x) * 4;
+       const right = (y * 9 + x + 1) * 4;
+
+       const lum1 = pixels[left] * 0.299 + pixels[left + 1] * 0.587 + pixels[left + 2] * 0.114;
+       const lum2 = pixels[right] * 0.299 + pixels[right + 1] * 0.587 + pixels[right + 2] * 0.114;
+
+       if (lum1 > lum2)
+         hash |= (1n << bit);
+
+       bit--;
+     }
+   }
+
+   return hash;
+ }
+
+ function hammingDistance(a, b) {
+   let x = a ^ b;
+   let count = 0;
+
+   while (x) {
+     count++;
+     x &= x - 1n;
+   }
+
+   return count;
+ }
+ const gunTable = {
+   "Combat Assault Rifle": 7523573881950653281n,
+   "Tactical Assault Rifle": 5363006839146370378n,
+   "Surge Assault Rifle": 12254761081905449385n,
+   "Elite Assault Rifle": 6138838692495953290n,
+   "Burst Shotgun": 6082737041408478098n,
+   "Light Submachine Gun": 5889733684382894484n,
+   "Compact Submachine Gun": 10105015594539254668n,
+   "Light Sniper Rifle": 1170991554324810601n,
+   "Heavy Sniper Rifle": 5922825721814862701n,
+   "Strike Pistol": 9820461884561465698n,
+   "Magnum Pistol": 5925639033755160128n,
+ };
+
  function animate(time) {
    if (_rotation._x != worldCamera.rotation._x || _rotation._y != worldCamera.rotation._y || _rotation._z != worldCamera.rotation._z) {
      _rotation._x = worldCamera.rotation._x;
@@ -3100,10 +3178,15 @@ function quaternion2YawPitch(object, q) {
        }
      }
      if (n != -1) {
-       const doc = new DOMParser().parseFromString(elements.hotbar[n].innerHTML, "text/html");
-       const img = doc.querySelector("img");
+       const img = elements.hotbar[n].querySelector("img");
        if (img && qeqehaxConfig.autoGunMode) {
-         const src = img.getAttribute("src").slice(0, 128);
+         console.log(dHash(img));
+         const src = img.getAttribute("src");
+         const color = img.getAttribute("style");
+         if (hotbar[n].src !== src.slice(0, 128)) {
+           hotbar[n].src = src.slice(0, 128);
+           hotbar[n].dHash = dHash(img);
+         }
          if (qeqehaxConfig.gunDelay !== gunModeMap.get(src)) {
            qeqehaxConfig.gunDelay = gunModeMap.get(src) || 0;
            saveConfig();
