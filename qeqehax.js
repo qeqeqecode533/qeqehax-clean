@@ -3078,11 +3078,13 @@ function quaternion2YawPitch(object, q) {
  function matchGun(hash) {
    let bestName = null;
    let bestDist = Infinity;
-   for (const [name, refHash] of Object.entries(gunTable)) {
-     const dist = hammingDistance(hash, refHash);
-     if (dist < bestDist) {
-       bestDist = dist;
-       bestName = name;
+   for (const [name, hashes] of Object.entries(gunTable)) {
+     for (const refHash of hashes) {
+       const dist = hammingDistance(hash, refHash);
+       if (dist < bestDist) {
+         bestDist = dist;
+         bestName = name;
+       }
      }
    }
    if (bestDist <= 10) return gunModes[bestName] || 0;
