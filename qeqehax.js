@@ -3001,68 +3001,25 @@ input[type="range"]:hover::-moz-range-thumb {
 
  const hotbar = [{
      src: null,
-     dHash: null
+     embed: null
    },
    {
      src: null,
-     dHash: null
+     embed: null
    },
    {
      src: null,
-     dHash: null
+     embed: null
    },
    {
      src: null,
-     dHash: null
+     embed: null
    },
    {
      src: null,
-     dHash: null
+     embed: null
    },
  ];
- const hashCanvas = document.createElement("canvas");
- hashCanvas.width = 9;
- hashCanvas.height = 8;
- const hashCtx = hashCanvas.getContext("2d");
-
- function dHash(img) {
-   hashCtx.clearRect(0, 0, 9, 8);
-   hashCtx.drawImage(img, 0, 0, 9, 8);
-
-   const pixels = hashCtx.getImageData(0, 0, 9, 8).data;
-
-   let hash = 0n;
-   let bit = 63n;
-
-   for (let y = 0; y < 8; y++) {
-     for (let x = 0; x < 8; x++) {
-       const left = (y * 9 + x) * 4;
-       const right = (y * 9 + x + 1) * 4;
-
-       const lum1 = pixels[left] * 0.299 + pixels[left + 1] * 0.587 + pixels[left + 2] * 0.114;
-       const lum2 = pixels[right] * 0.299 + pixels[right + 1] * 0.587 + pixels[right + 2] * 0.114;
-
-       if (lum1 > lum2)
-         hash |= (1n << bit);
-
-       bit--;
-     }
-   }
-
-   return hash;
- }
-
- function hammingDistance(a, b) {
-   let x = a ^ b;
-   let count = 0;
-
-   while (x) {
-     count++;
-     x &= x - 1n;
-   }
-
-   return count;
- }
  const embedCanvas = document.createElement("canvas");
  embedCanvas.width = 32;
  embedCanvas.height = 32;
@@ -3200,22 +3157,6 @@ input[type="range"]:hover::-moz-range-thumb {
    ],
  };
 
- /*
-  const gunTable = {
-    "Combat Assault Rifle": [7523573881950653281n, 658679024666610441n, 18032025525158144n, 27048071976387328n, 9024877407306496n],
-    "Tactical Assault Rifle": [5363006839146370378n, 9829736814746768201n, 18014432936722688n, 9060027453473024n, 27074408750187264n, 27039241590997248n],
-    "Surge Assault Rifle": [12254761081905449385n, 5265315266451049217n, 18058396221769984n, 4547597373081856n, 4547666092559104n, 22561995882563840n, 22544472684432128n],
-    "Elite Assault Rifle": [6138838692495953290n, 7577737714175398794n, 17626646773760n, 9016012779618560n, 9016047122318080n],
-    "Burst Shotgun": [6082737041408478098n, 1329715390734373769n, 18049686028025856n, 27074494682301184n, 27039293231268608n, 9130464917259008n],
-    "Light Submachine Gun": [5889733684382894484n, 7570600784694972489n, 52863196200960n, 13519681646952704n, 4547906711912448n, 4512791629857024n, 4547906711912704n],
-    "Compact Submachine Gun": [10105015594539254668n, 671345360117502226n, 17626881524224n, 13572526186365696n, 22544421011128576n, 13537341881254144n, 22579605248999680n],
-    "Light Sniper Rifle": [1170991554324810601n, 9974656634444663169n, 18014432936722432n, 18067295561777920n, 27039310410744064n],
-    "Heavy Sniper Rifle": [5922825721814862701n, 5941462170624803649n, 17643826512128n, 9033708027904768n, 27039310444430080n],
-    "Strike Pistol": [9820461884561465698n, 9388116559694285194n, 17609567764480n, 8847801188352n, 8813441187840n],
-    "Magnum Pistol": [5925639033755160128n, 5303478137744132429n, 17643759861760n, 13537238869216256n, 4565189626824704n],
-    "Shovel": [4718780965916748620n, 7006501547450764169n, 27056782136312320n, 31648377255363328n, 13528425629679872n],
-  };
- */
  const gunModes = {
    "Combat Assault Rifle": 1,
    "Tactical Assault Rifle": 2,
@@ -3231,19 +3172,19 @@ input[type="range"]:hover::-moz-range-thumb {
    "Shovel": 0,
  };
 
- function matchGun(hash) {
+ function matchGun(embedding) {
    let bestName = null;
    let bestDist = Infinity;
-   for (const [name, hashes] of Object.entries(gunTable)) {
-     for (const refHash of hashes) {
-       const dist = hammingDistance(hash, refHash);
+   for (const [name, variants] of Object.entries(gunTable)) {
+     for (const ref of variants) {
+       const dist = distance(embedding, ref);
        if (dist < bestDist) {
          bestDist = dist;
          bestName = name;
        }
      }
    }
-   if (bestDist <= 10) return gunModes[bestName] || 0;
+   if (bestDist <= 20) return gunModes[bestName] || 0;
    return 0;
  }
 
@@ -3336,14 +3277,12 @@ input[type="range"]:hover::-moz-range-thumb {
      if (n != -1) {
        const img = elements.hotbar[n].querySelector("img");
        if (img && qeqehaxConfig.autoGunMode) {
-         // @Claude TODO: replace this console.log to print the gun name that we currently holds.
-         console.log(JSON.stringify(Array.from(embed32(img))));
          const src = img.getAttribute("src");
          if (hotbar[n].src !== src) {
            hotbar[n].src = src;
-           hotbar[n].dHash = dHash(img);
+           hotbar[n].embed = embed32(img);
          }
-         const mode = hotbar[n].dHash !== null ? matchGun(hotbar[n].dHash) : 0;
+         const mode = hotbar[n].embed !== null ? matchGun(hotbar[n].embed) : 0;
          if (qeqehaxConfig.gunDelay !== mode) {
            qeqehaxConfig.gunDelay = mode;
            saveConfig();
