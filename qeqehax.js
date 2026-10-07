@@ -215,7 +215,8 @@
    ignoreBots: false,
    botYaw: 0,
    botPitch: 0,
-   botColor: '#ffff00'
+   botColor: '#ffff00',
+   controlMode: 0
  };
 
  window.globalItemDict = {
@@ -1096,6 +1097,15 @@
        type: 'button',
        label: 'Reset GUI',
        action: resetGuiPositions
+     },
+     {
+       type: 'select',
+       label: 'Control Mode',
+       key: 'controlMode',
+       options: {
+         Windows: 0,
+         Mac: 1
+       }
      },
      {
        type: 'color',
@@ -3216,8 +3226,8 @@ input[type="range"]:hover::-moz-range-thumb {
    if (worldCamera && !isSilentSnapped) {
      originalCameraRotation.copy(worldCamera.rotation);
    }
-   let aimKey = isLeftClick;
-   let shootKey = keyDown('f');
+   let aimKey = qeqehaxConfig.controlMode === 1 ? isLeftClick : isRightClick;
+   let shootKey = qeqehaxConfig.controlMode === 1 ? keyDown('f') : isLeftClick;
 
    if (viewModel[childrenKey][4]) {
      const vmChild = viewModel[childrenKey][4];
