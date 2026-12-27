@@ -1,9 +1,9 @@
 # Session Handoff — qeqehax
 
 ## Repository
-- **Repo**: `qeqeqecode533/qeqehax`
+- **Repo**: `qeqeqecode533/qeqehax-clean`
 - **Branch**: `claude/charming-babbage-gFxBw` (synced to `main`)
-- **Main file**: `/home/user/qeqehax/qeqehax.js` (~4500 lines)
+- **Main file**: `/home/user/qeqehax-clean/qeqehax.js` (~4500 lines)
 - **Other files**: `vxm-bot-mng.js` (bot manager), `voxiom-protocol-reference.js` (WebSocket protocol docs)
 
 ## What This Is
